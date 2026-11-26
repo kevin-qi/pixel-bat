@@ -480,14 +480,15 @@ def neighbour_evidence(data, members, floors, unit):
 def partners(data, members, floors, unit):
     """A unit's neighbours with their pair evidence: qualifying first, by footprint."""
     found = neighbour_evidence(data, members, floors, unit)
-    found.sort(key=lambda p: (not p['qualifies'], -p['footprint'], np.inf if p['notch'] is None else p['notch']))
+    found.sort(key=lambda p: (not p['qualifies'], np.inf if p['footprint'] is None else -p['footprint'], np.inf if p['notch'] is None else p['notch']))
     return found
 
 
 def kilosort_similarity(data, originals):
-    """Kilosort's template similarity among original units (cluster = template in an unmerged sort): the least similar pair."""
+    """Kilosort's template similarity among original units (cluster = template in an unmerged sort): the least similar pair,
+    None when Kilosort left it undefined."""
     block = data['ks_similarity'][np.ix_(originals, originals)]
-    return float(block[np.triu_indices(len(originals), 1)].min())
+    return number(block[np.triu_indices(len(originals), 1)].min())
 
 
 def number(value):

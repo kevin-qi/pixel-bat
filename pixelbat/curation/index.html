@@ -663,7 +663,7 @@ const KILOSORT = {'merged (template match)': 'would merge (template match)', 'ke
 // The decision strip of a group on its units: Kilosort, Bombcell, this tool, you; each cell text parts [string, colour]
 function strip(g, units) {
   const merged = g.if_merged, pairs = together(units.length === 1 ? originalsOf(units[0]) : units, g.pairs).pairs;
-  const similarity = `${pairs.length === 1 ? '' : '≥ '}${g.similarity.toFixed(2)}`;
+  const similarity = g.similarity === null ? '–' : `${pairs.length === 1 ? '' : '≥ '}${g.similarity.toFixed(2)}`;
   const you = {null: 'not decided', 'merged in part so far': 'merged in part'}[decisionOf(g)] || decisionOf(g);
   return [[['Kilosort: ', T.text2], [g.kilosort.split('; ').map(k => KILOSORT[k]).join('; '), T.text], [` (similarity ${similarity})`, T.text2]],
           [['Bombcell if merged: ', T.text2], [word(merged.bombcell), T.ink[merged.bombcell]]],
