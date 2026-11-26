@@ -1,9 +1,10 @@
 """Curated sort of one sort folder as a Phy-format folder: pixelbat-curate export SORT.
 
 Applies the logged merges and labels to the Kilosort output and writes <SORT>/curation/phy: spike arrays, cluster_group.tsv,
-cluster_info.tsv, cluster_members.tsv and the small files Phy needs. A merged unit loses duplicate spikes by Kilosort's
+cluster_info.tsv, cluster_members.tsv, candidate_pairs.tsv and the small files Phy needs. A merged unit loses duplicate spikes by Kilosort's
 own rule. From Python: export(sort, log, out) writes the same folder to out.
 """
+import itertools
 import json
 import os
 import shutil
@@ -14,6 +15,7 @@ import pandas as pd
 from kilosort.CCG import check_CCG
 
 from pixelbat.curation.labels import foreign_spikes, short_interval_share
+from pixelbat.curation.opened import build, unit_table
 from pixelbat.curation.state import current_state, duplicate_window, not_duplicate, not_undone, read_log, refractory_thresholds
 
 
@@ -46,8 +48,17 @@ def export(sort, log, out):
 
     ## Decisions
     logged = read_log(log)
-    members, labels, _, _, floors = current_state(kilosort.index, not_undone(logged))
+    state = current_state(kilosort.index, not_undone(logged))
+    members, labels, flagged, _, floors = state
     window = duplicate_window(sort)
+
+    ## Proposed merges left as separate units, as the page lists them, from the prepared cache
+    _, groups = unit_table(build(sort), state)
+    pairs = [{'cluster_id_a': a, 'cluster_id_b': b, 'proposed_by': 'tool' if group['kilosort'] == 'not proposed' else 'kilosort',
+              'decision': 'kept apart' if group['kept'] else 'undecided', 'flagged_a': a in flagged, 'flagged_b': b in flagged}
+             for group in groups for a, b in itertools.combinations(sorted(group['units']), 2)]
+    pd.DataFrame(pairs, columns=['cluster_id_a', 'cluster_id_b', 'proposed_by', 'decision', 'flagged_a', 'flagged_b']
+                 ).to_csv(os.path.join(out, 'candidate_pairs.tsv'), sep='\t', index=False)
 
     ## Amplitude floors: the spikes of a unit below its floor become a unit of their own, labelled noise
     original = {}

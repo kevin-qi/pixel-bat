@@ -82,11 +82,17 @@ The "Export" button, or `pixelbat-curate export SORT`. It writes `curation/phy`,
   the recording, and a copy of the decision log
 - `cluster_members.tsv` (`cluster_id`, `original_cluster_id`): the Kilosort clusters each exported unit is made of, one
   row per original cluster; the spikes below an amplitude floor list the cluster they were taken from
+- `candidate_pairs.tsv` (`cluster_id_a`, `cluster_id_b`, `proposed_by`, `decision`, `flagged_a`, `flagged_b`): every
+  pair of exported units that was proposed as a merge and is still two units, as the page lists them (every pair of a
+  proposed group). `proposed_by` is `kilosort` (the sorter would have merged them, or weighed it) or `tool` (similar
+  waveforms, or found by the tool's search); `decision` is `kept apart` or `undecided`; `flagged_*` is the curator's
+  flag on each unit. An analysis on pairs of units can check its result against these possible double counts. The
+  table needs the sort prepared (`curation/cache`).
 
 From Python, `pixelbat.curation.write_phy.export(sort, log, out)` writes the same folder to `out` from the decision log
 `log` and returns the summary line.
 
-A merged unit gets a new cluster id above the sort's largest. Flags and keep-apart decisions are not exported.
+A merged unit gets a new cluster id above the sort's largest. Flags and keep-apart decisions are exported only in `candidate_pairs.tsv`.
 `pc_features` and `spike_positions` are not written (they stop matching once a merge drops duplicate spikes), so Phy
 opens the folder without its feature view. A loader that reads `cluster_info.tsv`, `spike_clusters.npy`,
 `spike_times.npy` and `amplitudes.npy` works on `curation/phy` as on a Phy-curated folder.
