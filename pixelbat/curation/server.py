@@ -140,8 +140,14 @@ class Handler(BaseHTTPRequestHandler):
         records, groups = unit_table(data, current_state(data['units'].index, not_undone(logged)))
         # Merges this tool made when the session first opened
         automatic = {e['id'] for e in not_undone(logged) if e['kind'] == 'merge' and e['user'].endswith(f'(<{data["few"]} spikes)')}
+        # The reason logged with the latest decision on each unit, when it has one (decisions made by a program)
+        notes = {}
+        for event in not_undone(logged):
+            for unit in [event['id']] if event['kind'] == 'merge' else [int(unit) for unit in event.get('labels', {})]:
+                notes[unit] = {key: event[key] for key in ['user', 'why', 'confidence', 'by']} if 'why' in event else None
         for record in records:
             record['auto_merge'] = record['unit'] in automatic
+            record['note'] = notes.get(record['unit'])
         return {'units': records, 'groups': groups, 'n_events': len(not_undone(logged)), 'version': len(logged)}
 
     def get(self):

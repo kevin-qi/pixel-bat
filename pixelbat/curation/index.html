@@ -56,6 +56,7 @@
   #path { flex: 1 1 auto; font-family: monospace; } #folderNote { margin: 6px 0; } #folderNote code { user-select: all; background: var(--key); padding: 2px 6px; border-radius: 3px; }
   #opener .entry { display: flex; gap: 12px; padding: 3px 6px; cursor: pointer; border-radius: 3px; } #opener .entry:hover { background: var(--key); }
   #opener .entry span:first-child { flex: 1 1 auto; font-family: monospace; overflow-wrap: anywhere; } #opener .entry .dim { opacity: 0.6; white-space: nowrap; }
+  #note { padding: 2px 12px; font-size: 12px; min-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid var(--line); }
   #panes { display: grid; grid-template-columns: 24% 1fr 36%; gap: 10px; height: 64vh; } #panes > div { overflow: auto; border: 1px solid var(--line); border-radius: 4px; padding: 4px; }
   #opener h4 { margin: 8px 6px 4px; font-size: 11px; font-weight: 600; opacity: 0.6; text-transform: uppercase; letter-spacing: 0.04em; } #opener .entry.picked { background: var(--key); font-weight: 600; }
   #sortName { font-family: monospace; font-weight: 600; margin: 6px; overflow-wrap: anywhere; } #newCuration { display: none; padding: 0 6px; } #newName { flex: 1 1 auto; font-family: monospace; min-width: 0; } #curationList .entry { flex-direction: column; gap: 0; } #curationList .entry span:first-child { overflow-wrap: normal; }
@@ -82,6 +83,8 @@
   <input id="goto" type="text" placeholder="unit… /" size="5" title="Type a unit number and press Enter; Shift+Enter adds it to the selection">
   <span id="outcome"></span><span id="left"></span>
   <label style="margin-right: auto" title="Show only what was still to decide when ticked; what you decide afterwards stays in view until you tick it again (h)"><input type="checkbox" id="remaining"> TODO only</label>
+  <select id="show" title="Which units and groups are listed"><option value="all">show all</option><option value="unsure">not a confident full vote</option><option value="differs">differs from the comparison</option></select>
+  <select id="compare" title="Another curation of this sort, whose labels are shown beside this one's"></select>
   <button id="export" title="Export the curated sort as a Phy folder">Export</button><button id="helpButton" title="Keys and words (?)">?</button>
   <details id="menu"><summary title="View settings">⋯</summary><div>
     <label><input type="checkbox" id="depth"> depth order</label>
@@ -89,6 +92,7 @@
     <select id="zoom" title="Size of everything"><option value="1">100%</option><option value="1.15">115%</option><option value="1.3">130%</option></select>
   </div></details>
 </div>
+<div id="note"></div>
 <div id="main"><div id="listBox"><canvas id="columns"></canvas><div id="list"><div id="spacer"></div><div id="hover"></div></div></div>
   <div id="panel">
     <div class="bar">
@@ -395,6 +399,9 @@ function step(id, text, state) { const e = document.getElementById(id); e.textCo
 async function openSession(name, curation) {
   const t0 = performance.now(), seconds = () => `${((performance.now() - t0) / 1000).toFixed(1)} s`, asked = `sort=${encodeURIComponent(name)}&curation=${encodeURIComponent(curation)}`;
   S.curation = curation; document.getElementById('curationName').textContent = ' ' + curation;
+  S.other = null; S.show = 'all'; document.getElementById('show').value = 'all';
+  getJSON(`/curations?sort=${encodeURIComponent(name)}`).then(answer => document.getElementById('compare').replaceChildren(
+    new Option('compare with…', ''), ...answer.curations.filter(c => c.name !== curation).map(c => new Option(c.name, c.name))));
   document.getElementById('loadingName').textContent = `${shortName(name)} · ${curation}`;
   document.getElementById('loadingFailed').style.display = 'none'; document.getElementById('arraysBar').style.width = '0';
   step('stepApp', 'app: opening the sort', 'now'); step('stepArrays', 'unit data: waiting for the app', ''); step('stepTable', 'unit table: waiting for the app', ''); step('stepDraw', 'drawing', '');
@@ -450,6 +457,17 @@ async function openSession(name, curation) {
 }
 // `touched`: the units a label, flag, keep or undo changed. Lines that kept their kind, units and height keep their
 // canvases, moved to their new places; of these only the section headers and the lines with a touched unit are redrawn
+// The comparison curation's label of each unit: of its unit made of the same original units, if it has one
+function markOther() { for (const u of S.units) u.other = S.other ? S.other.get(u.members.join('+')) || 'grouped differently' : null; }
+// Whether a unit is listed under the "show" choice
+const unsure = u => u.note && (u.note.by !== '3 of 3 reviewers' || u.note.confidence < 0.8);
+const wanted = u => S.show === 'all' || (S.show === 'unsure' ? unsure(u) : u.other !== null && u.other !== (u.label || 'no label'));
+// The reason logged with the decision on each selected unit, and the comparison's label
+function drawNote() {
+  const text = u => `${u.unit}: ` + [u.note ? `${u.note.user}, ${u.note.by} (confidence ${u.note.confidence}): ${u.note.why}` : null,
+                                     u.other !== null ? `${document.getElementById('compare').value}: ${u.other}` : null].filter(Boolean).join(' · ');
+  document.getElementById('note').textContent = S.sel.map(unitOf).filter(u => u.note || u.other !== null).map(text).join('   |   ');
+}
 async function applyTable(table, touched) {
   S.partners.clear(); S.shared.clear();
   const floors = JSON.stringify(table.units.map(u => u.floors));
@@ -459,6 +477,7 @@ async function applyTable(table, touched) {
   // Possible pairs that appear after the session opened are marked new
   S.firstPairs = S.firstPairs || new Set(S.groups.filter(g => g.section === 'possible').map(g => g.units.join('+')));
   S.byId = new Map(S.units.map(u => [u.unit, u]));
+  markOther();
   S.sel = S.sel.filter(u => S.byId.has(u)); S.chosen = new Set(S.sel); S.ref = S.ref.filter(u => S.byId.has(u));
   const before = S.lines;
   buildLines();
@@ -717,7 +736,7 @@ function buildLines() {
   measure.font = '600 13px system-ui';
   S.tileWrap = measure.measureText('foreign 100% KS ratio 0.00 short ISI 0.00%').width + 30 > S.tileW - 24;
   S.tileH = TILE_H + (S.tileWrap ? 18 : 0);
-  const byDepth = (a, b) => b.depth - a.depth, shown = u => !S.remaining || !S.done.units.has(u.unit);
+  const byDepth = (a, b) => b.depth - a.depth, shown = u => (!S.remaining || !S.done.units.has(u.unit)) && wanted(u);
   // The focused line's place, kept while a decision hides it
   const old = S.lines[focusIndex()];
   S.focusY = old ? old.y : 0;
@@ -734,7 +753,7 @@ function buildLines() {
       lines.push({type: 'header', section, units: [], h: HEAD, title, count, accept: !['groups', 'possible', 'uncertain', 'non_soma'].includes(section)});
       // A group's header: its units and the decision strip in four cells over the plot columns (up to three lines each,
       // two when wide), then the scales its rows share; a possible pair kept apart is its header alone
-      if (section === 'groups' || section === 'possible') for (const g of groups.filter(g => !S.remaining || !S.done.groups.has(g.units.join('+')))) {
+      if (section === 'groups' || section === 'possible') for (const g of groups.filter(g => (!S.remaining || !S.done.groups.has(g.units.join('+'))) && g.units.map(unitOf).some(wanted))) {
         // TODO only: a decided group shows only its units still to label
         const units = g.units.map(unitOf).filter(u => !S.remaining || openGroup(g) || !S.done.units.has(u.unit)), collapsed = section === 'possible' && g.kept;
         const title = g.units.length === 1 ? `${units[0].members.join(' + ')} → ${units[0].unit}` : g.units.join(' + ');
@@ -1639,7 +1658,7 @@ function drawMany(chosen, w) {
 // `only`: the sections a change touches; the others keep their canvases while the panel shows the same item at the same
 // width. The sections on screen are drawn at once, the others on the next frame.
 function drawPanel(only) {
-  updateButtons();
+  updateButtons(); drawNote();
   const chosen = S.sel.map(unitOf), units = [...chosen, ...S.ref.map(unitOf)], n = units.length, w = compareBox.clientWidth - 4;
   const colors = units.map(u => n === 1 ? T.trace : S.colors.get(u.unit)), dashed = units.map(u => S.ref.includes(u.unit));
   cancelAnimationFrame(S.panelFrame);
@@ -2461,6 +2480,12 @@ function setRemaining(on) {
   document.getElementById('remaining').checked = on;
   buildLines(); assignColors(); drawAll(); scrollToFocus();
 }
+document.getElementById('show').addEventListener('change', e => { e.target.blur(); enqueue(() => { S.show = e.target.value; buildLines(); assignColors(); drawAll(); scrollToFocus(); }); });
+document.getElementById('compare').addEventListener('change', e => { e.target.blur(); enqueue(async () => {
+  const other = e.target.value ? await getJSON(`/table?sort=${encodeURIComponent(S.name)}&curation=${encodeURIComponent(e.target.value)}`) : null;
+  S.other = other && new Map(other.units.map(u => [u.members.join('+'), u.label || 'no label']));
+  markOther(); buildLines(); assignColors(); drawAll(); scrollToFocus();
+}); });
 document.getElementById('remaining').addEventListener('change', e => { e.target.blur(); enqueue(() => setRemaining(e.target.checked)); });
 document.getElementById('panel').addEventListener('click', e => {
   const button = e.target.closest('button[data-key]');
