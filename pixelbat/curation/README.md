@@ -16,8 +16,8 @@ A sort is its Kilosort output folder, and everything of its curation is in its `
 | `curation/cache/` | `prepare` | waveforms, metrics, similarity |
 | `curation/opened/` | `prepare`, or the app on first opening | everything the app holds of the sort (about 0.7 GB), so that opening only reads it |
 | `curation/positions.npz` | optional, a converter | spikes on positions (below) |
-| `curation/curation_log.jsonl` | the app | every decision, appended as it is made |
-| `curation/phy/` | export | the curated sort |
+| `curation/logs/<name>.jsonl` | the app | one curation: every decision, appended as it is made |
+| `curation/phy/<name>/` | export | one curation's curated sort |
 
 The curator reads the Phy files plus `ops.npy`, `channel_shanks.npy`, `whitening_mat_inv.npy`, the `cluster_*.tsv`
 files and, if present, `proposed_merges.json`. Sorts made with `pixelbat/sorting/` have all of them; any other
@@ -53,17 +53,21 @@ measured from the binary:
 
     pixelbat-curate                  # one app per machine, http://localhost:8780 (--port for another)
 
-The app starts on its picker (later: **Open…**). Pick a sort folder: type or paste its path, or click through the
-folders (prepared sorts are marked; a sort not yet prepared shows the command that prepares it). Below are the recent
-sorts on the machine, with when each was opened and last decided on and its number of decisions: type words to filter
-them, click a column to order by it. The address bar holds the open sort (`?sort=/path`), so a link or bookmark
-reopens it. Opening shows what is being waited for: the app, the unit data arriving, the unit table, drawing. A sort
+The app starts on its Open dialog (later: **Open…**), three panes. Left: favourite folders (**Pin folder** adds the
+folder listed in the middle) and the recent sorts on the machine. Middle: the folders of the path at the top (type or
+paste one, Enter); a click enters a folder, and on a sort folder (marked) selects it. Right: the selected sort's
+curations, each with its number of decisions, who made them and when it last changed, the latest selected, and **New
+curation** (named `curation_<yymmdd>` unless you type another name). **Open**, Enter or a double click opens the
+selected curation; a sort without curations opens a new one. **Duplicate** opens a copy of the selected curation under
+the name typed. A sort has any number of curations, made by a person or by a program, all in the same format. A sort not yet prepared shows the command that prepares it.
+The address bar holds the open sort and curation (`?sort=/path&curation=name`), so a link or bookmark reopens them.
+Opening shows what is being waited for: the app, the unit data arriving, the unit table, drawing. A sort
 with `curation/opened` opens in about 2 s; without it, or after its files or the app's code changed, the app builds it
 first (10 to 30 s, each step named on the loading card). From another machine, tunnel first: `ssh -L 8780:localhost:8780 HOST` (the app listens on the
 machine itself only). The app keeps the three sorts opened last, reading their large arrays from disk as they are used, and the page loads
 50 to 120 MB (compressed) once per sort. Press `?` in the page for the keys and every term.
 
-- Every decision is appended to `curation/curation_log.jsonl` at once, with the curator's name (set in the Open
+- Every decision is appended to the open curation's log (`curation/logs/<name>.jsonl`) at once, with the curator's name (set in the Open
   dialog; at first the user the app runs as). Close the tab or stop the app (Ctrl+C) any time; reopening continues
   where you were. To start over, delete that file.
 - A new sort is a new folder, so a log never meets another sort's unit numbers.
@@ -72,7 +76,7 @@ machine itself only). The app keeps the three sorts opened last, reading their l
 
 ### 4. Export
 
-The "Export" button, or `pixelbat-curate export SORT`. It writes `curation/phy`, overwriting the previous export:
+The "Export" button, or `pixelbat-curate export SORT CURATION`. It writes `curation/phy/<CURATION>`, overwriting that curation's previous export:
 
 - `spike_times.npy`, `spike_clusters.npy`, `spike_templates.npy`, `amplitudes.npy`
 - `cluster_group.tsv` (labelled units only, as Phy writes it), `cluster_info.tsv` (`cluster_id`, `Amplitude`,
@@ -95,7 +99,7 @@ From Python, `pixelbat.curation.write_phy.export(sort, log, out)` writes the sam
 A merged unit gets a new cluster id above the sort's largest. Flags and keep-apart decisions are exported only in `candidate_pairs.tsv`.
 `pc_features` and `spike_positions` are not written (they stop matching once a merge drops duplicate spikes), so Phy
 opens the folder without its feature view. A loader that reads `cluster_info.tsv`, `spike_clusters.npy`,
-`spike_times.npy` and `amplitudes.npy` works on `curation/phy` as on a Phy-curated folder.
+`spike_times.npy` and `amplitudes.npy` works on `curation/phy/<CURATION>` as on a Phy-curated folder.
 
 ## Spikes on positions (optional)
 
@@ -187,7 +191,7 @@ shift the absorbed unit by the lag between the templates).
 |---|---|
 | `cli.py` | `pixelbat-curate` (the app), `pixelbat-curate prepare`, `pixelbat-curate export` |
 | `prepare.py` | cache of one sort: metrics, waveforms, similarity |
-| `server.py`, `index.html` | the app and its page; the app only stores decisions (`curation/curation_log.jsonl`) |
+| `server.py`, `index.html` | the app and its page; the app only stores decisions (`curation/logs/<name>.jsonl`) |
 | `opened.py`, `open_ahead.py` | everything the app holds of a sort, computed once and saved in `curation/opened` |
 | `state.py` | curation state from the decision log |
 | `labels.py`, `thresholds.json` | Bombcell labels |

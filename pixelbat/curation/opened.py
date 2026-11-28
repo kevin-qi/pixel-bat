@@ -152,7 +152,7 @@ def build(sort):
             'templates': np.load(os.path.join(cache, 'templates.npy'), mmap_mode='r'),
             'ks_similarity': np.load(os.path.join(sort, 'similar_templates.npy')),
             'traces': np.load(os.path.join(cache, 'display_spikes.npy'), mmap_mode='r'),
-            'flights': flights, 'channel_xy': channel_xy, 'log': os.path.join(curation, 'curation_log.jsonl')}
+            'flights': flights, 'channel_xy': channel_xy}
     progress[sort] = 'refractory test of every merge group'
     # Order of the merge groups, fixed for the session: first those in which every pair passes Kilosort's refractory test,
     # then those with a pair too sparse to test, then those the tests argue against (a pair not refractory, or the merged

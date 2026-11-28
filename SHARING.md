@@ -15,7 +15,7 @@ One folder per recording and probe, by convention beside the Trodes export:
                 cache/                       written by prepare
                 opened/                      written by prepare: what the app reads to open the sort in about a second
                 positions.npz                optional: spikes on positions
-                curation_log.jsonl           every decision made in the curator
+                logs/<name>.jsonl            one curation: every decision made in the curator
                 phy/                         the curated sort, exported
 
 The sort folder is what you give each step. It can be anywhere; moving it keeps its curation.
@@ -51,7 +51,7 @@ a few minutes with 8 for a 17 min one.
 
 The app starts on its picker: browse to a sort folder or choose one of the recent sorts (filter by words, order by any
 column), then curate; `?` lists the keys and every term. Decisions are saved as they are made.
-Export (the button, or `pixelbat-curate export SORT`) writes `curation/phy`, which loads like a Phy-curated folder.
+Export (the button, or `pixelbat-curate export SORT CURATION`) writes `curation/phy/<CURATION>`, which loads like a Phy-curated folder.
 From another machine: `ssh -L 8780:localhost:8780 HOST`, then the same address. Details:
 `pixelbat/curation/README.md`.
 

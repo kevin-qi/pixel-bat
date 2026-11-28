@@ -1,6 +1,6 @@
-"""Curated sort of one sort folder as a Phy-format folder: pixelbat-curate export SORT.
+"""One curation of a sort folder as a Phy-format folder: pixelbat-curate export SORT CURATION.
 
-Applies the logged merges and labels to the Kilosort output and writes <SORT>/curation/phy: spike arrays, cluster_group.tsv,
+Applies the logged merges and labels to the Kilosort output and writes <SORT>/curation/phy/<CURATION>: spike arrays, cluster_group.tsv,
 cluster_info.tsv, cluster_members.tsv, candidate_pairs.tsv and the small files Phy needs. A merged unit loses duplicate spikes by Kilosort's
 own rule. From Python: export(sort, log, out) writes the same folder to out.
 """
@@ -137,5 +137,5 @@ def export(sort, log, out):
 
 
 if __name__ == '__main__':
-    sort = os.path.normpath(sys.argv[1])
-    print(export(sort, os.path.join(sort, 'curation', 'curation_log.jsonl'), os.path.join(sort, 'curation', 'phy')))
+    sort, curation = os.path.normpath(sys.argv[1]), sys.argv[2]
+    print(export(sort, os.path.join(sort, 'curation', 'logs', f'{curation}.jsonl'), os.path.join(sort, 'curation', 'phy', curation)))

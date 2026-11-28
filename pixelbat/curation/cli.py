@@ -18,8 +18,9 @@ def main():
     prepare.add_argument('--jobs', type=int, default=8, help='processes reading the recording (default 8)')
     prepare.add_argument('--binary', help='for one sort made without pixelbat/sorting: the int16 binary it was sorted from')
     prepare.add_argument('--gain-uv', type=float, help='with --binary: microvolts per bit of the binary')
-    export = commands.add_parser('export', help='write <SORT>/curation/phy from the decisions so far')
+    export = commands.add_parser('export', help='write <SORT>/curation/phy/<CURATION> from the decisions so far')
     export.add_argument('sort', help='the sort folder')
+    export.add_argument('curation', help='name of the curation, as the open dialog lists it')
     args = parser.parse_args()
 
     if args.command is None:
@@ -43,5 +44,5 @@ def main():
         for sort in args.sorts:
             subprocess.run([sys.executable, '-m', 'pixelbat.curation.open_ahead', sort], check=True)
     if args.command == 'export':
-        sys.argv = ['write_phy', args.sort]
+        sys.argv = ['write_phy', args.sort, args.curation]
         runpy.run_module('pixelbat.curation.write_phy', run_name='__main__', alter_sys=True)

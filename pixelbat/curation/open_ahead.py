@@ -1,7 +1,9 @@
-"""One sort opened ahead of the app, so that the app only reads it: python -m pixelbat.curation.open_ahead SORT.
+"""One sort opened ahead of the app, so that the app only reads it: python -m pixelbat.curation.open_ahead SORT [CURATION].
 
-Saves <SORT>/curation/opened with the evidence of every merge group, possible pair and neighbour computed.
+Saves <SORT>/curation/opened with the evidence of every merge group, possible pair and neighbour computed, for the units
+of a curation when one is named, else for Kilosort's.
 """
+import os
 import sys
 import time
 
@@ -11,7 +13,8 @@ from pixelbat.curation.state import current_state, not_undone, read_log
 t0 = time.time()
 sort = sys.argv[1]
 data = load(sort)
-state = current_state(data['units'].index, not_undone(read_log(data['log'])))
+logged = read_log(os.path.join(sort, 'curation', 'logs', f'{sys.argv[2]}.jsonl')) if len(sys.argv) > 2 else []
+state = current_state(data['units'].index, not_undone(logged))
 unit_table(data, state)
 members, _, _, _, floors = state
 for unit in members:

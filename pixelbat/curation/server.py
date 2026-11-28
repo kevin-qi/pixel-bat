@@ -1,9 +1,11 @@
 """Curation app: serves the page and each opened sort's arrays once, then only records decisions: pixelbat-curate [--port PORT].
 
-A sort is a Kilosort output folder; everything of its curation is in its curation/ folder."""
+A sort is a Kilosort output folder; everything of its curation is in its curation/ folder. A sort has any number of
+curations, each one decision log curation/logs/<name>.jsonl."""
 import gc
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -24,6 +26,7 @@ KNOWN = os.path.expanduser('~/.pixelbat/sorts.json')  # sorts opened on this mac
 loaded = {}  # the 3 sorts opened last
 answering = []  # requests being answered; the background work waits while there are any
 lock = threading.Lock()
+ROOTS = os.path.expanduser('~/.pixelbat/roots.json')  # favourite folders of the open dialog
 
 
 def known_sorts():
@@ -46,14 +49,38 @@ def file_time(path):
     return time.strftime('%Y-%m-%dT%H:%M:%S', time.localtime(os.path.getmtime(path))) if os.path.exists(path) else None
 
 
+def log_path(sort, curation):
+    """Decision log of one curation of a sort."""
+    return os.path.join(sort, 'curation', 'logs', f'{curation}.jsonl')
+
+
+def curations(sort):
+    """Curations of a sort, the one changed last first: name, decisions, who made them, when last changed."""
+    folder = os.path.join(sort, 'curation', 'logs')
+    names = [file.removesuffix('.jsonl') for file in os.listdir(folder) if file.endswith('.jsonl')] if os.path.isdir(folder) else []
+    found = []
+    for name in names:
+        events = not_undone(read_log(log_path(sort, name)))
+        found.append({'name': name, 'decisions': len(events), 'users': sorted({event['user'] for event in events}),
+                      'changed': file_time(log_path(sort, name))})
+    return sorted(found, key=lambda curation: curation['changed'], reverse=True)
+
+
+def new_name(sort):
+    """Name of a sort's next curation: curation_<yymmdd>, numbered from the second of a day."""
+    today = 'curation_' + time.strftime('%y%m%d')
+    taken = {curation['name'] for curation in curations(sort)}
+    return next(name for name in [today] + [f'{today}_{k}' for k in range(2, 1000)] if name not in taken)
+
+
 def prepared(folder):
     """Whether a folder is a sort prepared for curation."""
     return os.path.exists(os.path.join(folder, 'curation', 'cache', 'display_density.npy'))
 
 
-def fill_partners(data):
+def fill_partners(data, log):
     """Pair evidence of every current unit with its neighbours, computed ahead of the page asking."""
-    members, _, _, _, floors = current_state(data['units'].index, not_undone(read_log(data['log'])))
+    members, _, _, _, floors = current_state(data['units'].index, not_undone(read_log(log)))
     # Kilosort's compiled tests run once on two units, so that the first decision does not wait for their compilation
     pair = data['units'].index[:2].tolist()
     refractory_pairs(data, [spikes_key([unit], {}) for unit in pair])
@@ -125,9 +152,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(open(os.path.join(HERE, 'index.html'), 'rb').read(), 'text/html; charset=utf-8')
         if parts[0] == 'sorts':
             # Sorts opened on this machine, each with its decisions so far
-            sorts = [{'sort': sort, 'opened': opened, 'prepared': prepared(sort), 'decided': file_time(os.path.join(sort, 'curation', 'curation_log.jsonl')),
-                      'decisions': len(not_undone(read_log(os.path.join(sort, 'curation', 'curation_log.jsonl'))))}
-                     for sort, opened in known_sorts().items()]
+            sorts = [{'sort': sort, 'opened': opened, 'prepared': prepared(sort)} for sort, opened in known_sorts().items()]
             return self.send_json({'user': os.environ.get('USER', os.environ.get('USERNAME')), 'home': os.path.expanduser('~'), 'sorts': sorts})
         if parts[0] == 'folder':
             # One folder: whether it is a sort (a Kilosort output folder), whether prepared, and its subfolders
@@ -137,16 +162,25 @@ class Handler(BaseHTTPRequestHandler):
                                    'prepared': prepared(folder),
                                    'folders': [{'name': name, 'sort': os.path.exists(os.path.join(folder, name, 'params.py')),
                                                 'prepared': prepared(os.path.join(folder, name))} for name in inside]})
+        if parts[0] == 'curations':
+            # The curations of one sort and the name a new one would get
+            sort = os.path.normpath(query['sort'][0])
+            return self.send_json({'curations': curations(sort), 'new': new_name(sort)})
+        if parts[0] == 'roots':
+            return self.send_json(json.load(open(ROOTS)) if os.path.exists(ROOTS) else [])
         if parts[0] == 'progress':
             # What the app is doing to open a sort, for the page to show
             return self.send_json({'stage': progress.get(os.path.normpath(query['sort'][0]))})
         data = self.session(os.path.normpath(query['sort'][0]))
+        log = log_path(data['sort'], query['curation'][0])
+        if not os.path.exists(log):
+            return self.send_json({'error': f'no curation {query["curation"][0]!r} in this sort'}, 404)
         if parts[0] == 'table':
             progress[data['sort']] = 'unit table'
-            self.send_json(self.table(data, read_log(data['log'])))
+            self.send_json(self.table(data, read_log(log)))
             # Once the first table is out, the pair evidence of every unit is computed ahead of the page asking
             if 'filling' not in data:
-                data['filling'] = threading.Thread(target=fill_partners, args=(data,), daemon=True)
+                data['filling'] = threading.Thread(target=fill_partners, args=(data, log), daemon=True)
                 data['filling'].start()
         elif parts[0] == 'session':
             # A page opening the sort: the time is kept for the list of sorts
@@ -173,7 +207,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(np.ascontiguousarray(data['traces'][rows]).tobytes(), 'application/octet-stream')
         elif parts[0] == 'shared':
             # Mean waveforms of several units on the union of their display sites, so that an overlay has every unit on every site
-            members = current_state(data['units'].index, not_undone(read_log(data['log'])))[0]
+            members = current_state(data['units'].index, not_undone(read_log(log)))[0]
             chosen = [int(u) for u in query['units'][0].split(',')]
             largest = [max(members[u], key=data['spikes'].get) for u in chosen]
             sites = np.unique(data['sites'][data['units'].index.get_indexer(largest)])
@@ -182,7 +216,7 @@ class Handler(BaseHTTPRequestHandler):
                             'waveforms': {u: missing_none(np.where(recorded(data, members[u])[sites], mean_template(data, members[u])[:, sites], np.nan)) for u in chosen}})
         elif parts[0] == 'waveforms':
             # Mean waveforms of merged units, by unit
-            members = current_state(data['units'].index, not_undone(read_log(data['log'])))[0]
+            members = current_state(data['units'].index, not_undone(read_log(log)))[0]
             self.send_json({u: merged_waveform(data, members[int(u)]) for u in query['units'][0].split(',')})
         elif parts[0] == 'amplitudes':
             # Kilosort amplitude of every spike of an original unit, in time order
@@ -197,18 +231,18 @@ class Handler(BaseHTTPRequestHandler):
                 sides[side] = {'n_spikes': int(len(samples)), **refractory_measures(data, samples)}
             self.send_json(sides)
         elif parts[0] == 'ratemaps':
-            members, _, _, _, floors = current_state(data['units'].index, not_undone(read_log(data['log'])))
+            members, _, _, _, floors = current_state(data['units'].index, not_undone(read_log(log)))
             bins = data['flights']['bins']
             self.send_json({'shape': [len(bins[1]) - 1, len(bins[0]) - 1], 'extent': [float(bins[0][0]), float(bins[0][-1]), float(bins[1][0]), float(bins[1][-1])],
                             'maps': {u: rate_maps(data, spikes_key(members[int(u)], floors)) for u in query['units'][0].split(',')}})
         elif parts[0] == 'partners':
             # The 5 best partners of one unit among the units with peak channels within 100 um: qualifying first, by footprint
-            members, _, _, _, floors = current_state(data['units'].index, not_undone(read_log(data['log'])))
+            members, _, _, _, floors = current_state(data['units'].index, not_undone(read_log(log)))
             self.send_json(partners(data, members, floors, int(query['unit'][0]))[:5])
         elif parts[0] == 'footprints':
             # Peak-to-peak amplitude of each unit on the channels within 100 um of the largest one's peak channel, and
             # its largest on any channel
-            members = current_state(data['units'].index, not_undone(read_log(data['log'])))[0]
+            members = current_state(data['units'].index, not_undone(read_log(log)))[0]
             chosen = [int(u) for u in query['units'][0].split(',')]
             footprints = [footprint(data, members[u]) for u in chosen]
             near = near_channels(data, footprints)
@@ -216,7 +250,7 @@ class Handler(BaseHTTPRequestHandler):
                             'ptp': {u: missing_none(np.where(recorded(data, members[u])[near], f[near], np.nan)) for u, f in zip(chosen, footprints)},
                             'largest': {u: float(f.max()) for u, f in zip(chosen, footprints)}})
         elif parts[0] == 'merged':
-            members, _, _, _, floors = current_state(data['units'].index, not_undone(read_log(data['log'])))
+            members, _, _, _, floors = current_state(data['units'].index, not_undone(read_log(log)))
             chosen = [members[int(u)] for u in query['units'][0].split(',')]
             originals = sorted(m for parts in chosen for m in parts)
             self.send_json({**{k: merged_unit(data, spikes_key(originals, floors))[k] for k in ['n_spikes', 'duplicates', 'short_isi', 'rp_label', 'rp_contamination',
@@ -232,13 +266,33 @@ class Handler(BaseHTTPRequestHandler):
             with lock:
                 write_known({sort: opened for sort, opened in known_sorts().items() if sort != event['sort']})
             return self.send_json({})
+        if self.path == '/roots':
+            os.makedirs(os.path.dirname(ROOTS), exist_ok=True)
+            json.dump(event['roots'], open(ROOTS, 'w'), indent=1)
+            return self.send_json(event['roots'])
+        if self.path == '/curation':
+            # A new curation of a sort: empty, or a copy of another
+            sort, name = os.path.normpath(event['sort']), event['name']
+            with lock:
+                if not name or '/' in name or os.path.exists(log_path(sort, name)):
+                    return self.send_json({'error': f'no curation made: the name {name!r} is taken or not a file name'}, 409)
+                os.makedirs(os.path.dirname(log_path(sort, name)), exist_ok=True)
+                if 'copy' in event:
+                    shutil.copyfile(log_path(sort, event['copy']), log_path(sort, name))
+                else:
+                    open(log_path(sort, name), 'w').close()
+            return self.send_json({'name': name})
         data = self.session(os.path.normpath(event.pop('sort')))
+        curation = event.pop('curation')
+        log = log_path(data['sort'], curation)
+        if not os.path.exists(log):
+            return self.send_json({'error': f'no curation {curation!r} in this sort'}, 404)
         with lock:
-            logged = read_log(data['log'])
+            logged = read_log(log)
             if self.path == '/export':
-                run = subprocess.run([sys.executable, '-m', 'pixelbat.curation.write_phy', data['sort']], capture_output=True, text=True)
+                run = subprocess.run([sys.executable, '-m', 'pixelbat.curation.write_phy', data['sort'], curation], capture_output=True, text=True)
                 return self.send_json({'message': (run.stdout.strip().splitlines() or [run.stderr.strip()[-300:]])[-1],
-                                       'folder': os.path.join(data['sort'], 'curation', 'phy')},
+                                       'folder': os.path.join(data['sort'], 'curation', 'phy', curation)},
                                       200 if run.returncode == 0 else 500)
             # A decision is written only if it was made on the current state and the log still replays with it
             if event.pop('version') != len(logged):
@@ -254,7 +308,7 @@ class Handler(BaseHTTPRequestHandler):
                 table = self.table(data, logged + [event])
             except (KeyError, ValueError, AssertionError, IndexError) as error:
                 return self.send_json({'error': f'decision refused: {error!r}', 'table': self.table(data, logged)}, 409)
-            with open(data['log'], 'a') as f:
+            with open(log, 'a') as f:
                 f.write(json.dumps(event) + '\n')
         shown = undone[0] if undone else event
         named = shown.get('units', []) + [int(u) for u in shown.get('labels', {})] + [shown[k] for k in ['unit', 'id'] if k in shown]
