@@ -93,7 +93,7 @@
   <input id="goto" type="text" placeholder="unit… /" size="5" title="Type a unit number and press Enter; Shift+Enter adds it to the selection">
   <span id="outcome"></span><span id="left"></span>
   <label style="margin-right: auto" title="Show only what was still to decide when ticked; what you decide afterwards stays in view until you tick it again (h)"><input type="checkbox" id="remaining"> TODO only</label>
-  <select id="show" title="Which units and groups are listed"><option value="all">show all</option><option value="unsure">not a confident full vote</option><option value="differs">differs from the comparison</option></select>
+  <select id="show" title="Which units and groups are listed"><option value="all">show all</option><option value="unsure">not settled by reviewers at once</option><option value="differs">differs from the comparison</option></select>
   <select id="compare" title="Another curation of this sort, whose labels are shown beside this one's"></select>
   <button id="export" title="Export the curated sort as a Phy folder">Export</button><button id="helpButton" title="Keys and words (?)">?</button>
   <details id="menu"><summary title="View settings">⋯</summary><div>
@@ -505,7 +505,7 @@ function markOther() {
 // How a curation groups and labels original units, in words: "257+827 good  |  1121 few spikes"
 const grouping = (unitOfOriginal, originals) => [...new Set(originals.map(m => unitOfOriginal.get(m)))].map(u => `${u.members.join('+')} ${u.label ? word(u.label) : 'no label'}`).join('  |  ');
 // Whether a unit is listed under the "show" choice
-const unsure = u => u.note && (u.note.by !== '3 of 3 reviewers' || u.note.confidence < 0.8);
+const unsure = u => u.note && (!/^(3 of 3 reviewers|2 of 2 reviewers|1 reviewer, as proposed|fragment rule)/.test(u.note.by) || u.note.confidence < 0.8);
 const wanted = u => S.show === 'all' || (S.show === 'unsure' ? unsure(u) : u.other !== null && u.other !== (u.label || 'no label'));
 // The reason logged with the decision on each selected unit, and the comparison's label
 function drawNote() {

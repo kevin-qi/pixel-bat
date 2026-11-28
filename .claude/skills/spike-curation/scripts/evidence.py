@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from pixelbat.curation.labels import block_rates, notch_rates, pair_lags
+from pixelbat.curation.labels import block_rates, handoff, notch_rates, pair_lags
 from pixelbat.curation.state import duplicate_window, not_duplicate
 from pixelbat.curation.waveforms import WINDOW
 
@@ -110,9 +110,25 @@ for unit, record in units.items():
     largest = max(record['members'], key=counts.get)
     waveform = templates[row_of[largest]][WINDOW]
     peak = np.ptp(waveform, axis=0).argmax()
+    record['peak_xy'], record['footprint'] = channel_xy[peak], np.ptp(waveform, axis=0)
     record['p2p'] = float(np.ptp(waveform[:, peak]))
     record['positive'] = bool(waveform[:, peak].max() > -waveform[:, peak].min())
     record['exp_decay'], record['spread'] = shape.loc[largest, 'exp_decay'], shape.loc[largest, 'spread']
+
+
+# Every pair of current units with peak channels within 60 um: correlogram centre over flank and the pairs expected in
+# the centre. A unit's median over its testable neighbours is its local baseline: most neighbours are other cells, so
+# this is what two different cells look like here (the sorter misses part of overlapping spikes).
+unit_ids = list(units)
+peak_xy = np.array([units[u]['peak_xy'] for u in unit_ids])
+tests = {}
+for i, j in np.argwhere(np.triu(np.linalg.norm(peak_xy[:, None] - peak_xy[None], axis=2) <= 60, 1)):
+    centre, flank = notch_rates(trains[unit_ids[i]][0], trains[unit_ids[j]][0], rate_hz)
+    tests[(unit_ids[i], unit_ids[j])] = (centre / flank if flank > 0 else np.nan, flank * 1.5)
+baseline = {}
+for unit in unit_ids:
+    ratios = [ratio for pair, (ratio, expected) in tests.items() if unit in pair and expected >= 10]
+    baseline[unit] = (float(np.median(ratios)) if ratios else np.nan, len(ratios))
 
 
 def time_course(rates):
@@ -167,7 +183,9 @@ def pair_evidence(a, b, listed):
         quiet = (own > 0.1 * rate_hz) & (other > 0.1 * rate_hz)
         size[name] = {'after_other': size_after(amp_self, other, quiet, rate_hz), 'after_own': size_after(amp_self, own, quiet, rate_hz)}
     merged = get('merged', f'&units={a},{b}')
-    return {'a': a, 'b': b, 'footprint': listed['footprint'], 'handoff': listed['handoff'], 'ks_verdict': listed['verdict'],
+    step = int(0.0005 * rate_hz)
+    fine = np.histogram(lags, bins=np.arange(-10 * step, 10 * step + 1, step))[0].tolist()
+    return {'a': a, 'b': b, 'fine': fine, 'fine_chance': len(ta) * len(tb) / (duration * rate_hz) * step, 'footprint': listed['footprint'], 'handoff': listed['handoff'], 'ks_verdict': listed['verdict'],
             'ks_ratio': listed['ratio'], 'notch': centre / flank if flank * 1.5 >= 5 else np.nan, 'centre_expected': flank * 1.5,
             'sides': sides, 'duplicate_ratio': duplicate / (2 * int(0.00025 * rate_hz) + 1) * (rate_hz / 1000) / flank if flank > 0 else np.nan,
             'duplicates': int(duplicate), 'burst': burst, 'size': size,
@@ -188,6 +206,8 @@ def pair_line(p):
             f' dup={p["duplicates"]}(x{fmt(p["duplicate_ratio"], 1)}) burst b>a={fmt(p["burst"]["b_after_a"], 1)}x a>b={fmt(p["burst"]["a_after_b"], 1)}x'
             f' handoff={fmt(p["handoff"], 2)} ksR={fmt(p["ks_ratio"], 2)}({p["ks_verdict"]})'
             f' merged_foreign={percent(p["merged_foreign"])}%({p["merged_seen"]}/{fmt(p["merged_expected"], 1)})'
+            f'\n    fine ccg, pairs per 0.5 ms bin from -5 to +5 ms ({p["b"]} after {p["a"]} at the right; chance {p["fine_chance"]:.1f} per bin): {" ".join(map(str, p["fine"]))}'
+            f'\n    local baseline (median centre/flank with testable neighbours, mostly other cells): {p["a"]} {fmt(baseline[p["a"]][0], 2)} over {baseline[p["a"]][1]}; {p["b"]} {fmt(baseline[p["b"]][0], 2)} over {baseline[p["b"]][1]}'
             f'\n    size {p["a"]} after {p["b"]}={size("a", "after_other")} after own={size("a", "after_own")};'
             f' {p["b"]} after {p["a"]}={size("b", "after_other")} after own={size("b", "after_own")}')
 
@@ -209,8 +229,31 @@ for k, group in enumerate(open_items):
     pairs = [pair_evidence(a, b, listed[frozenset((key_of[a], key_of[b]))]) for a, b in chosen]
     items.append({'item': f'g{k}', 'all_pairs': group['pairs'], 'section': group['section'], 'units': group['units'], 'proposer': group['proposer'],
                   'kilosort': group['kilosort'], 'also_similar': group['also_similar'], 'if_merged': group['if_merged'], 'pairs': pairs})
+
+# Pairs nobody proposed whose correlogram centre is nearly empty with enough pairs expected: each unit in its emptiest
+# pair, units of open items and noise left out, and pairs already decided (together in a listed group, or by an earlier pass)
+decided = json.load(open(f'{os.path.dirname(out)}/decided_pairs.json'))
+busy = {u for item in items for u in item['units']}
+noise = {u for u, r in units.items() if (r['label'] or r['proposed']) == 'noise'}
+together = {frozenset((a, b)) for g in table['groups'] for a in g['units'] for b in g['units']}
+key_of_pair = lambda a, b: sorted([sorted(units[a]['members']), sorted(units[b]['members'])])
+found = sorted((ratio, a, b) for (a, b), (ratio, expected) in tests.items() if expected >= 10 and ratio <= 0.15 and not {a, b} & (busy | noise)
+               and frozenset((a, b)) not in together and key_of_pair(a, b) not in decided)
+taken = set()
+for ratio, a, b in found:
+    if not {a, b} & taken:
+        taken |= {a, b}
+        near = np.linalg.norm(channel_xy - units[max((a, b), key=lambda u: units[u]['n_spikes'])]['peak_xy'], axis=1) <= 100
+        footprint_r = float(np.corrcoef(units[a]['footprint'][near], units[b]['footprint'][near])[0, 1])
+        merged = get('merged', f'&units={a},{b}')
+        listed = {'footprint': footprint_r, 'handoff': float(handoff(units[a]['blocks'], units[b]['blocks'])), 'verdict': 'not tested', 'ratio': None}
+        items.append({'item': f'x{len(taken) // 2 - 1}', 'all_pairs': {'only': listed}, 'section': 'extra', 'units': [a, b], 'proposer': None, 'kilosort': 'not proposed',
+                      'also_similar': [], 'if_merged': {k: merged[k] for k in ['n_spikes', 'rp_contamination', 'rp_seen', 'rp_expected', 'ks_ratio', 'duplicates', 'bombcell']},
+                      'pairs': [pair_evidence(a, b, listed)]})
 grouped = {u for item in items for u in item['units']}
 single = sorted(u for u in units if u not in grouped and u not in labelled)
+for item in items:
+    item['members'] = {u: units[u]['members'] for u in item['units']}
 
 def chain_lines(item):
     """Time course of every unit of a group and the group's turn-taking, footprint and depth range."""
@@ -228,7 +271,7 @@ def chain_lines(item):
 blocks = []
 for item in items:
     m = item['if_merged']
-    who = f'proposed by {item["proposer"]}, {item["kilosort"]}' if item['proposer'] else 'similar waveforms' if item['section'] == 'groups' else 'possible merge found by the tool'
+    who = f'proposed by {item["proposer"]}, {item["kilosort"]}' if item['proposer'] else 'similar waveforms' if item['section'] == 'groups' else 'not proposed by anyone: found by the search for empty correlogram centres' if item['section'] == 'extra' else 'possible merge found by the tool'
     blocks.append(f'{item["item"]} [{who}] units {"+".join(map(str, item["units"]))}'
                   + (f' (also similar: {",".join(map(str, item["also_similar"]))})' if item['also_similar'] else '')
                   + f'\n  all merged: n={m["n_spikes"]} foreign={percent(m["rp_contamination"])}%({m["rp_seen"]}/{fmt(m["rp_expected"], 1)})'

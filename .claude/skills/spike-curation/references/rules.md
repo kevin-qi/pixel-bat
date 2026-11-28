@@ -90,6 +90,18 @@ Groups of 3+ units: you may merge all, a subset, or several subsets; units not m
 After a merge, label the merged unit from the "all merged" line (for a subset, from the pair evidence and members).
 Every group must end decided: merged, or every unit labelled.
 
+## More evidence per pair
+- fine ccg: pairs in each 0.5 ms bin from -5 to +5 ms, with the count chance alone would give per bin. A refractory
+  gap is a run of near-empty bins about 1-1.5 ms either side of zero with steep edges and full flanks; read its width
+  and depth here, since the notch number is one ratio.
+- local baseline: each unit's median centre/flank with its testable neighbours (peak within 60 um, at least 10 pairs
+  expected). Most neighbours are other cells, so this is what two different cells look like at this site, including
+  the sorter's own dip at overlapping spikes. A pair counts as sharing a refractory period when its centre is far
+  below that baseline, not merely below 1.
+- Items named x (not proposed by anyone) are pairs found by searching every neighbouring pair for an empty centre
+  (centre/flank <= 0.15 with at least 10 pairs expected). The timing brought them here; check that the waveform,
+  depth and amplitude are compatible with one neuron before merging, and keep apart if they are not.
+
 ## What the timing can and cannot be explained by
 - Spatial firing cannot make a millisecond gap. A bat crosses a firing field in about 100 ms, so two different cells
   with overlapping fields fire in the same short windows and their correlogram is flat and raised across +-5 ms,

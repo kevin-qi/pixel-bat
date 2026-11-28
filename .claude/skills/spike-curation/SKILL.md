@@ -12,18 +12,25 @@ the same format a person makes in the curation app, so it is reviewed, amended a
 ## How it decides
 
 1. **Evidence.** For every open merge group and unlabelled unit: a block of numbers and a figure (waveforms at the
-   site positions, amplitude over the session, correlograms). No position data: curation is blind to where the
-   animal was, so a cell's firing fields can never bias a merge.
-2. **Fragment rule.** A small piece beside a large unit (at most a tenth of it, under 1000 spikes) stays apart
+   site positions, amplitude over the session, correlograms), including the fine correlogram around zero and each
+   unit's local baseline (what its correlogram with neighbouring, mostly different, cells looks like). No position
+   data: curation is blind to where the animal was, so a cell's firing fields can never bias a merge.
+2. **Unproposed pairs.** Every neighbouring pair is searched for an empty correlogram centre with enough expected
+   pairs; those nobody proposed become items too, so a merge is not missed because the sorter never suggested it.
+3. **Fragment rule.** A small piece beside a large unit (at most a tenth of it, under 1000 spikes) stays apart
    unless the timing clearly says one neuron, and is labelled few. One reviewer labels the large unit.
-3. **Three independent reviewers** (Opus) on everything else, each starting from different evidence (timing,
-   waveform and session, the whole case argued both ways). A confident majority of identical decisions stands.
-4. **Hard cases** (no majority, or a majority under 0.7 confidence): an **investigator** (Fable) runs its own
-   analyses with the tools in `scripts/tools/` and writes a case report; a **challenger** tries to refute it. If
-   they agree, that stands; if they differ, the decision with fewer units merged stands, because a wrong merge
-   cannot be undone downstream and a missed one only double-counts.
-5. **Apply and repeat.** Decisions are posted to the app as the page posts them; merged units are labelled in the
-   next pass, until nothing is open.
+4. **Reviewers** (Opus), each starting from different evidence (timing; waveform and session; the whole case argued
+   both ways). A group gets two, and the third only when those differ. A single unit gets one, and two more when it
+   departs from the proposal, is unsure, or the unit was proposed mua. A confident majority stands.
+5. **Merge check.** A merge that adds more than 5 points of foreign spikes to its cleanest piece is not accepted
+   from reviewers; it goes to the investigator.
+6. **Unsettled items.** Where a merge of two substantial units or a good-or-mua call is at stake, and for groups of
+   more than five units, an **investigator** (Fable) runs its own analyses with the tools in `scripts/tools/` and
+   writes a case report; when it merges, a **challenger** tries to refute it, and if they differ the decision with
+   fewer units merged stands, because a wrong merge cannot be undone downstream and a missed one only
+   double-counts. Other unsettled items go to one adjudicator.
+7. **Apply and repeat.** Decisions are posted to the app as the page posts them; later passes search the units that
+   merges made for further unproposed pairs, until nothing is open.
 
 The rules the agents follow are `references/rules.md`; the playbook for hard cases is `references/hard_cases.md`.
 Read both before changing either, or before judging a case yourself.
@@ -52,7 +59,7 @@ to the user, and get their go for the rest.
 
 When a run ends, tell the user in plain words: units before and after, how many merged, the labels, how many items
 went to the fragment rule, the majority and the investigator, the weighted tokens, and where to look:
-- in the curation app, open the sort and pick the new curation; the filter "not a confident full vote" lists the
+- in the curation app, open the sort and pick the new curation; the filter "not settled by reviewers at once" lists the
   decisions worth a person's eye, and each unit shows the agents' reason;
 - the case reports of the hard cases: `OUT/pass*/cases/<item>/report.md` and `challenge.md`, with their figures.
 
