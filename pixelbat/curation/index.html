@@ -304,8 +304,8 @@ async function loadArrays(name, progress) {
   }
   return arrays;
 }
-// A sort is named by the end of its folder's path
-const shortName = sort => sort.split('/').slice(-3).join('/');
+// A sort is named by its session and its folder: <session>/ephys/<recording>.rec/<sort>, else its last two folders
+const shortName = sort => { const parts = sort.split('/'), n = parts.length; return (parts[n - 3] === 'ephys' ? [parts[n - 4], parts[n - 1]] : parts.slice(-2)).join(' · '); };
 // Requests about the open sort name its curation
 const about = name => `sort=${encodeURIComponent(name)}&curation=${encodeURIComponent(S.curation)}`;
 // Sorts opened on this machine and the favourite folders: the dropdown and the dialog's left pane
@@ -325,7 +325,8 @@ async function loadSorts() {
     return entry;
   };
   document.getElementById('roots').replaceChildren(...roots.map(root => place(root, root, () => saveRoots(roots.filter(r => r !== root)))));
-  document.getElementById('recent').replaceChildren(...recent.map(s => place(shortName(s.sort), s.sort, () => fetch('/forget', {method: 'POST', body: JSON.stringify({sort: s.sort})}))));
+  // The ten sorts opened last
+  document.getElementById('recent').replaceChildren(...recent.filter(s => s.opened).slice(0, 10).map(s => place(shortName(s.sort), s.sort, () => fetch('/forget', {method: 'POST', body: JSON.stringify({sort: s.sort})}))));
 }
 const saveRoots = roots => fetch('/roots', {method: 'POST', body: JSON.stringify({roots})});
 // One folder in the dialog's middle pane; a folder that is itself a sort is shown selected in its parent
