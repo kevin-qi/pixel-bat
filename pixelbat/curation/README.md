@@ -134,7 +134,7 @@ Flight clusters 2 and up are the paths.
   refractory check), and groups of units not proposed noise in which every pair has waveform similarity above 0.95
   (shifts up to 0.5 ms allowed) and Kilosort's refractory test does not argue against the merge. Ordered: every pair
   refractory, then pairs too sparse to test, then Kilosort proposals whose merged unit is over 20% contamination. Each
-  header says in words who proposed the group and why, then the curator's decision ("you: merged", "you: kept apart");
+  header says in words who proposed the group and why, then the open curation's decision under its name ("curation_261122: merged", "claude_v2_261128: kept apart");
   the section header counts the sorter's proposals by decision. Rows of a group share one µV scale and one amplitude
   axis. `shift+M` merges (the rows become one, with an Unmerge button; plain `m` is the mua label); a label on
   the whole group also keeps it apart. Groups under 500 spikes in all are not listed (nothing is merged

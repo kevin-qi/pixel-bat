@@ -188,9 +188,9 @@
       <i>µV</i>: amplitude (of a merged unit: the spike-weighted mean of its parts). <i>present %</i>: minutes with spikes.
       Blank: too few spikes to test.</dd>
     <dt>decision strip</dt><dd><i>Kilosort</i>: what it would have done (the sort ran unmerged), and its template similarity
-      (of the least similar pair). <i>Bombcell</i>: its label for the merged unit. <i>this tool</i>: merge (duplicate spikes,
+      (of the least similar pair). <i>Bombcell</i>: its label for the merged unit. <i>this app</i>: merge (duplicate spikes,
       or every pair passes the refractory test), keep apart (a pair fails, or the merged unit would be over 20% foreign),
-      or untestable (under 3 spikes expected within 1 ms, or a dip that is not significant). <i>you</i>: your decision;
+      or untestable (under 3 spikes expected within 1 ms, or a dip that is not significant). <i>the curation's name</i>: the decision recorded in the open curation;
       an undecided group is exported split. Groups under 500 spikes in all are not listed.</dd>
     <dt>cross-correlogram</dt><dd>spike pairs at each lag as a multiple of chance (1× = independent units), on a log axis
       shared by the group's pairs. Kilosort 4's refractory test is drawn in it: the 1 ms bins it counts (blue, with their
@@ -745,15 +745,15 @@ const originalsOf = u => u.members.map(m => ({unit: m, members: [m], floors: u.f
 // What Kilosort would have done with a group (the sort ran unmerged)
 const KILOSORT = {'merged (template match)': 'would merge (template match)', 'kept split (refractory check overruled)': 'would keep split (refractory check)',
                   'merged (its final merge)': 'would merge (final merge step)', 'not proposed': 'not proposed'};
-// The decision strip of a group on its units: Kilosort, Bombcell, this tool, you; each cell text parts [string, colour]
+// The decision strip of a group on its units: Kilosort, Bombcell, this app, the open curation; each cell text parts [string, colour]
 function strip(g, units) {
   const merged = g.if_merged, pairs = together(units.length === 1 ? originalsOf(units[0]) : units, g.pairs).pairs;
   const similarity = g.similarity === null ? '–' : `${pairs.length === 1 ? '' : '≥ '}${g.similarity.toFixed(2)}`;
   const you = {null: 'not decided', 'merged in part so far': 'merged in part'}[decisionOf(g)] || decisionOf(g);
   return [[['Kilosort: ', T.text2], [g.kilosort.split('; ').map(k => KILOSORT[k]).join('; '), T.text], [` (similarity ${similarity})`, T.text2]],
           [['Bombcell if merged: ', T.text2], [word(merged.bombcell), T.ink[merged.bombcell]]],
-          [['this tool: ', T.text2], [[g.section === 'possible' ? 'found by its search' : g.proposer ? '' : 'similar waveforms', pairs.some(p => p.shared) ? 'duplicate spikes' : ''].filter(Boolean).join(', ') || '–', T.text]],
-          [['you: ', T.text2], [you, T.text]]];
+          [['this app: ', T.text2], [[g.section === 'possible' ? 'found by its search' : g.proposer ? '' : 'similar waveforms', pairs.some(p => p.shared) ? 'duplicate spikes' : ''].filter(Boolean).join(', ') || 'no proposal of its own', T.text]],
+          [[`${S.curation}: `, T.text2], [you, T.text]]];
 }
 // List of lines: section headers, merge groups, unit rows, tile rows. Nothing leaves the list when labelled, unless only
 // what remains is shown (S.remaining)
@@ -786,7 +786,7 @@ function buildLines() {
       if (section === 'non_soma' && !members.length) continue;
       // Merge groups: open groups by proposer, adding up to those left
       const theirs = open.filter(g => g.proposer).length;
-      const count = section === 'groups' ? `${open.length} to review (Kilosort ${theirs} · this tool ${open.length - theirs})` : section === 'possible' ? `${open.length} to review` : `${left} to review`;
+      const count = section === 'groups' ? `${open.length} to review (Kilosort ${theirs} · this app ${open.length - theirs})` : section === 'possible' ? `${open.length} to review` : `${left} to review`;
       lines.push({type: 'header', section, units: [], h: HEAD, title, count, accept: !['groups', 'possible', 'uncertain', 'non_soma'].includes(section)});
       // A group's header: its units and the decision strip in four cells over the plot columns (up to three lines each,
       // two when wide), then the scales its rows share; a possible pair kept apart is its header alone
