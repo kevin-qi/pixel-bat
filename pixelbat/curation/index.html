@@ -72,7 +72,7 @@
   #curationList .entry { flex-direction: column; align-items: stretch; gap: 1px; } #curationList .entry > span:first-child { font-family: ui-monospace, monospace; font-size: 13px; } #curationList .entry .dim { white-space: normal; }
   #sortName { font-weight: 600; font-size: 15px; margin: 6px 8px 0; overflow-wrap: anywhere; } #folderNote { margin: 4px 8px; color: var(--fg2); } #folderNote code { user-select: all; background: var(--bg); padding: 2px 6px; border-radius: 4px; }
   #newCuration { display: none; gap: 6px; padding: 8px 4px 2px; margin-top: auto; } #newName { flex: 1 1 auto; min-width: 0; font-family: ui-monospace, monospace; font-size: 13px; }
-  #note { padding: 2px 12px; font-size: 12px; min-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid var(--line); }
+  #note { padding: 2px 12px; font-size: 13px; min-height: 16px; border-bottom: 1px solid var(--line); } #note div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #loading { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); width: min(620px, 80vw); background: var(--bg); border: 1px solid var(--line);
              padding: 14px 28px 20px; box-shadow: 0 4px 30px #0007; display: none; font-size: 15px; z-index: 7; }
   #loading h3 { margin: 4px 0 12px; overflow-wrap: anywhere; } #loading .step { margin: 7px 0 3px; opacity: 0.55; } #loading .step.now { opacity: 1; font-weight: 600; }
@@ -436,7 +436,7 @@ function step(id, text, state) { const e = document.getElementById(id); e.textCo
 async function openSession(name, curation) {
   const t0 = performance.now(), seconds = () => `${((performance.now() - t0) / 1000).toFixed(1)} s`, asked = `sort=${encodeURIComponent(name)}&curation=${encodeURIComponent(curation)}`;
   S.curation = curation; document.getElementById('curationName').textContent = ' ' + curation;
-  S.other = null; S.show = 'all'; document.getElementById('show').value = 'all';
+  S.otherOf = null; S.show = 'all'; document.getElementById('show').value = 'all';
   getJSON(`/curations?sort=${encodeURIComponent(name)}`).then(answer => document.getElementById('compare').replaceChildren(
     new Option('compare with…', ''), ...answer.curations.filter(c => c.name !== curation).map(c => new Option(c.name, c.name))));
   document.getElementById('loadingName').textContent = `${shortName(name)} · ${curation}`;
@@ -495,15 +495,25 @@ async function openSession(name, curation) {
 // `touched`: the units a label, flag, keep or undo changed. Lines that kept their kind, units and height keep their
 // canvases, moved to their new places; of these only the section headers and the lines with a touched unit are redrawn
 // The comparison curation's label of each unit: of its unit made of the same original units, if it has one
-function markOther() { for (const u of S.units) u.other = S.other ? S.other.get(u.members.join('+')) || 'grouped differently' : null; }
+function markOther() {
+  S.homeOf = new Map(S.units.flatMap(u => u.members.map(m => [m, u])));
+  for (const u of S.units) {
+    const there = S.otherOf && S.otherOf.get(u.members[0]);
+    u.other = there ? (there.members.join('+') === u.members.join('+') ? there.label || 'no label' : 'grouped differently') : null;
+  }
+}
+// How a curation groups and labels original units, in words: "257+827 good  |  1121 few spikes"
+const grouping = (unitOfOriginal, originals) => [...new Set(originals.map(m => unitOfOriginal.get(m)))].map(u => `${u.members.join('+')} ${u.label ? word(u.label) : 'no label'}`).join('  |  ');
 // Whether a unit is listed under the "show" choice
 const unsure = u => u.note && (u.note.by !== '3 of 3 reviewers' || u.note.confidence < 0.8);
 const wanted = u => S.show === 'all' || (S.show === 'unsure' ? unsure(u) : u.other !== null && u.other !== (u.label || 'no label'));
 // The reason logged with the decision on each selected unit, and the comparison's label
 function drawNote() {
-  const text = u => `${u.unit}: ` + [u.note ? `${u.note.user}, ${u.note.by} (confidence ${u.note.confidence}): ${u.note.why}` : null,
-                                     u.other !== null ? `${document.getElementById('compare').value}: ${u.other}` : null].filter(Boolean).join(' · ');
-  document.getElementById('note').textContent = S.sel.map(unitOf).filter(u => u.note || u.other !== null).map(text).join('   |   ');
+  const chosen = S.sel.map(unitOf), reasons = chosen.filter(u => u.note).map(u => `${u.unit}: ${u.note.user}, ${u.note.by} (confidence ${u.note.confidence}): ${u.note.why}`);
+  // Both curations on the original units selected and on those the comparison groups with them
+  const picked = chosen.flatMap(u => u.members), originals = S.otherOf ? [...new Set(picked.flatMap(m => S.otherOf.get(m).members.flatMap(o => S.homeOf.get(o).members)))].sort((a, b) => a - b) : [];
+  const both = originals.length ? [`${S.curation}: ${grouping(S.homeOf, originals)}`, `${S.compare}: ${grouping(S.otherOf, originals)}`] : [];
+  document.getElementById('note').replaceChildren(...[...both, ...reasons].map(line => Object.assign(document.createElement('div'), {textContent: line})));
 }
 async function applyTable(table, touched) {
   S.partners.clear(); S.shared.clear();
@@ -749,11 +759,13 @@ const KILOSORT = {'merged (template match)': 'would merge (template match)', 'ke
 function strip(g, units) {
   const merged = g.if_merged, pairs = together(units.length === 1 ? originalsOf(units[0]) : units, g.pairs).pairs;
   const similarity = g.similarity === null ? '–' : `${pairs.length === 1 ? '' : '≥ '}${g.similarity.toFixed(2)}`;
-  const you = {null: 'not decided', 'merged in part so far': 'merged in part'}[decisionOf(g)] || decisionOf(g);
+  const you = {null: 'not decided', 'merged in part so far': 'merged in part'}[decisionOf(g)] || decisionOf(g), originals = units.flatMap(u => u.members).sort((a, b) => a - b);
   return [[['Kilosort: ', T.text2], [g.kilosort.split('; ').map(k => KILOSORT[k]).join('; '), T.text], [` (similarity ${similarity})`, T.text2]],
           [['Bombcell if merged: ', T.text2], [word(merged.bombcell), T.ink[merged.bombcell]]],
           [['this app: ', T.text2], [[g.section === 'possible' ? 'found by its search' : g.proposer ? '' : 'similar waveforms', pairs.some(p => p.shared) ? 'duplicate spikes' : ''].filter(Boolean).join(', ') || 'no proposal of its own', T.text]],
-          [[`${S.curation}: `, T.text2], [you, T.text]]];
+          // With a comparison: both curations' grouping and labels of the group's original units, by name
+          ...(S.otherOf ? [[[`${S.curation}: `, T.text2], [grouping(S.homeOf, originals), T.text]], [[`${S.compare}: `, T.text2], [grouping(S.otherOf, originals), T.text]]]
+              : [[[`${S.curation}: `, T.text2], [you, T.text]]])];
 }
 // List of lines: section headers, merge groups, unit rows, tile rows. Nothing leaves the list when labelled, unless only
 // what remains is shown (S.remaining)
@@ -2520,7 +2532,7 @@ function setRemaining(on) {
 document.getElementById('show').addEventListener('change', e => { e.target.blur(); enqueue(() => { S.show = e.target.value; buildLines(); assignColors(); drawAll(); scrollToFocus(); }); });
 document.getElementById('compare').addEventListener('change', e => { e.target.blur(); enqueue(async () => {
   const other = e.target.value ? await getJSON(`/table?sort=${encodeURIComponent(S.name)}&curation=${encodeURIComponent(e.target.value)}`) : null;
-  S.other = other && new Map(other.units.map(u => [u.members.join('+'), u.label || 'no label']));
+  S.compare = e.target.value; S.otherOf = other && new Map(other.units.flatMap(u => u.members.map(m => [m, u])));
   markOther(); buildLines(); assignColors(); drawAll(); scrollToFocus();
 }); });
 document.getElementById('remaining').addEventListener('change', e => { e.target.blur(); enqueue(() => setRemaining(e.target.checked)); });
