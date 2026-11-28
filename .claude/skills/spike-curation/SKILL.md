@@ -12,31 +12,22 @@ the same format a person makes in the curation app, so it is reviewed, amended a
 ## How it decides
 
 1. **Evidence.** For every open merge group and unlabelled unit: a block of numbers and a figure (waveforms at the
-   site positions, amplitude over the session, correlograms). The numbers include the centre pairs seen against two
-   estimates of chance, the fine correlogram around zero, each unit's refractory test against the 20% limit, and its
-   local baseline: what its correlogram with neighbouring, different cells looks like, in particular look-alikes. No
+   site positions, amplitude over the session, correlograms), with the raw correlogram counts around zero. No
    position data: curation is blind to where the animal was, so firing fields can never bias a merge.
 2. **Unproposed pairs.** Every neighbouring pair is searched for an empty correlogram centre; those nobody proposed
    become items too, so a merge is not missed because the sorter never suggested it.
-3. **Clean units by rule.** A unit proposed good with no failed test, at most 10% foreign spikes, present through
-   the session, stable amplitude and 1000 spikes or more is labelled good without an agent.
-4. **Reviewers** (Opus). Every other item is read by a reviewer and by a blinded second, who sees the units in
-   another order without the sorter's verdicts or proposals. Groups of two or more substantial units (1000 spikes)
-   always get a third, who reads the numbers alone without the figure; other items get the third when the two
-   differ. A majority with mean confidence of 0.8 stands. A small piece beside a large unit (a tenth of it or less,
-   under 1000 spikes) stays apart unless the timing is clear, and is labelled by its own numbers.
-5. **Merges are examined.** A merge reviewers settled goes to the investigator if any of its units has no timing
-   evidence or it adds over 5 points of foreign spikes to its cleanest measured piece; a merge of substantial units
-   whose timing is not clear-cut for every pair goes to a challenger.
-6. **Investigator and challenger.** Unsettled items with a merge of substantial units or a good-or-not call at stake,
-   and groups of more than five units, go to an **investigator** (Fable) that runs its own analyses with the tools in
-   `scripts/tools/` and writes a case report. Every merge it makes must survive a **challenger**; where they differ
-   the decision with fewer units merged stands, because a wrong merge cannot be undone downstream. Other unsettled
-   items go to one adjudicator who does not see the earlier votes.
-7. **Apply and repeat.** Decisions are posted to the app as the page posts them, each with its reason; later passes
-   search the units that merges made for further unproposed pairs.
-8. **Scan.** The finished curation is checked without agents: no unit unlabelled, no item open (else the run fails);
-   good neighbours that still share a refractory gap and good units over the limit are listed in `OUT/summary.json`.
+3. **Three reviewers** (Opus). Every item is read by a reviewer with the full evidence and by a blinded second, who
+   sees the same figure and numbers without what the sorter or any tool proposed, units in another order. Groups of
+   two or more substantial units (1000 spikes) always get a second blinded reviewer; other items get one when the
+   first two differ or are unsure. A majority with mean confidence of 0.7 stands.
+4. **Unsettled items.** Groups of substantial units go to an **investigator** (Fable) that runs its own analyses with
+   the tools in `scripts/tools/` and writes a case report; everything else goes to one adjudicator (Fable).
+5. **Apply and repeat.** Decisions are posted to the app as the page posts them, each with its votes, confidence and
+   reason, so any later round can find and revisit exactly the cases it wants; later passes label merged units and
+   search them for further unproposed pairs.
+6. **Scan.** The finished curation is checked without agents: no unit unlabelled and no item open, else the run
+   fails; good neighbours that still share an empty correlogram centre and good units over the foreign-spike limit
+   are listed in `OUT/summary.json` for a person or a later round.
 
 The rules the agents follow are `references/rules.md`; the playbook for hard cases is `references/hard_cases.md`.
 Read both before changing either, or before judging a case yourself.
@@ -54,7 +45,7 @@ A sort must be prepared first (`pixelbat-curate prepare SORT`; `curation/cache` 
 - `OUT`: a results folder for this sort (replies, tokens, case reports). Ask the user where results go if the
   project does not say; in TwinBat it is `/mnt/pool2/scratch/KevinQi/TwinBat/llm_curation_v2/<session>_probe<N>`.
 - `CAP`: weighted tokens in millions beyond which no new pass starts (weighted = input + 1.25 cache writes + 0.1
-  cache reads + 5 output). A 40 min, 1300-unit sort took 6.6M with reviewers only; allow 12 with investigators.
+  cache reads + 5 output). A 40 min, 1300-unit sort took 6.6M with three reviewers on everything; allow 10.
 
 It runs for roughly an hour per sort, so start it in the background and wait for it to finish; it prints one line
 per stage. A stopped run resumes when started again with the same arguments: saved replies are reused. Sorts are
@@ -67,7 +58,7 @@ When a run ends, tell the user in plain words: units before and after, how many 
 went to the fragment rule, the majority and the investigator, the weighted tokens, and where to look:
 - in the curation app, open the sort and pick the new curation; the filter "not settled by reviewers at once" lists the
   decisions worth a person's eye, and each unit shows the agents' reason;
-- the case reports of the hard cases: `OUT/pass*/cases/<item>/report.md` and `challenge.md`, with their figures.
+- the case reports of the hard cases: `OUT/pass*/cases/<item>/report.md`, with their figures.
 
 Against a manual curation of the same sort: `python scripts/compare.py SORT MANUAL_CURATION CURATION OUT` writes
 `OUT/compare.md` (label agreement, merge agreement, every disagreement with its evidence and reason). A manual

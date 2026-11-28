@@ -2,7 +2,6 @@
 import os
 
 import numpy as np
-from scipy.stats import poisson
 
 RATE_HZ = 30000
 
@@ -45,8 +44,8 @@ def centre_test(lags):
 def centre_line(lags):
     """The centre test in words."""
     seen, flank, wide, share = centre_test(lags)
-    return (f'centre pairs (0.25-1 ms either side): seen {seen}; expected {flank:.1f} from the 2-10 ms flank, {wide:.1f} from the 10-50 ms rate; '
-            f'seen/expected {share:.2f}; P(this few or fewer | unrelated, no dip) = {poisson.cdf(seen, max(flank, wide)):.4f}')
+    return (f'centre pairs (0.25-1 ms either side): seen {seen}; expected {flank:.1f} from the busier 2-10 ms flank '
+            f'(notch {seen / flank if flank else float("nan"):.2f}), {wide:.1f} from the 10-50 ms rate')
 
 
 def footprints(sort):

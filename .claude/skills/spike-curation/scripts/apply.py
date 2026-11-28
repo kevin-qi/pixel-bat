@@ -27,7 +27,7 @@ members = {int(u): sorted(record['members']) for u, record in evidence['units'].
 table = json.load(urllib.request.urlopen(f'{SERVER}/table?sort={urllib.parse.quote(sort, safe="")}&curation={curation}', timeout=3600))
 merges = labels_posted = kept = 0
 for item, d in final.items():
-    reason = {'why': d['why'], 'confidence': d['confidence'], 'by': d['by']}
+    reason = {'why': d['why'], 'confidence': d['confidence'], 'by': d['by'], 'votes': d['votes']}
 
     ## Merges: the unit made of the decided original units, posted unless it exists
     for merged in d['merge']:
