@@ -1,29 +1,41 @@
 # Hard cases: what each is and how to settle it
 
-**Burst tail.** A small unit beside a large one; the small one fires 1.5-3 ms after the large one far above chance.
-Predicts: an empty centre between them, a peak just after it on one side, the large unit's spikes shrinking after
-the small one as after its own. Run `ccg.py` at 5 ms / 0.5 ms. A smaller, wider waveform is expected here and is no
-objection. Against it: a centre as full as the flanks.
+Every test below is read against a control from the same recording. `neighbours.py` on the larger unit gives it: the
+centre test of that unit with each neighbour, and the medians over all testable neighbours and over the look-alikes
+(footprint r >= 0.9). The pair in question must sit far below the look-alike median to count as sharing a refractory
+period.
 
-**Drift hand-off.** Pieces that take turns over the session, so they almost never fire together and the centre says
-nothing. Run `timecourse.py`: one neuron shows one piece fading as the next appears with the amplitude trend running
-on across the hand-off and a steady summed rate. Against it: overlap in time with both firing, a jump in amplitude
-at the hand-off, different depth.
+**Burst tail or double detection.** A small unit beside a large one, firing 1.5-3 ms after it far above chance.
+Predicts: an empty centre between them on both sides, a peak just after it on one side, the large unit's spikes
+shrinking after the small one's as after its own. Run `ccg.py` at 5 ms / 0.25 ms. A smaller, wider waveform is
+expected and is no objection. A peak at a fixed lag under 0.25 ms instead is one spike detected by both templates:
+also the same neuron (the merged unit keeps both copies; say how many). Against one neuron: a centre as full as the
+look-alike neighbours'.
 
-**Sparse pair.** Under about 5 pairs expected in the centre. Widen the view before giving up: `ccg.py` at 50 ms for a
-burst relation; `timecourse.py` for a hand-off. If nothing speaks, it is ambiguous: keep apart.
+**Drift hand-off.** Pieces that take turns, so the centre cannot be read. Run `timecourse.py` with 1-2 min blocks:
+one neuron shows one piece fading as the next appears in the same minutes, the amplitude trend running on across the
+hand-off without a step, and a summed rate steadier than either piece. Then check `ccg.py` at 50 ms / 2 ms around the
+hand-off for whatever coincidences exist. Against: both firing fully in the same blocks, a step in amplitude, a
+different depth, pieces that are simply active in different parts of the session without a gradual exchange. Different
+cells take turns by chance in several percent of pairs, so the continuity must be seen, not inferred from a score.
 
-**Is the gap real or the sorter's?** Different neighbouring cells show a shallow dip at zero because overlapping
-spikes are partly missed. Run `neighbours.py` on the larger unit and compare: the pair in question must sit far below
-the bulk of its neighbours (which sit near 0.6-1.5) to count as a refractory gap.
+**Sparse pair.** Under about 5 centre pairs expected by both estimates. Widen the view: `ccg.py` at 50 ms for a burst
+relation; `timecourse.py` for a hand-off. If nothing positive speaks, keep apart.
 
-**Possible mixture.** A unit that fails the refractory test, or whose amplitude shows two bands. Run `mixture.py`:
-two neurons give halves that are each clean (own centre/flank low) while spikes of one fall freely within 1.25 ms of
-the other (between-halves ratio near 1) and the halves are well separated; one neuron gives a between-halves gap as
-deep as within. A real mixture is labelled mua with "mixture" in the reason (it cannot be split yet). A unit whose
-only failing is a noisy refractory estimate from few expected pairs is not a mixture.
+**Look-alike neighbours.** Two cells with footprint r of 0.95 or more can show a centre at 0.2-0.6 of their flanks
+from the sorter's dip alone. Compare the pair with the look-alike median from `neighbours.py`, and read the gap's
+shape in `ccg.py` at 5 ms / 0.25 ms: a refractory gap is empty to about 1-1.5 ms on both sides and recovers gradually
+like each unit's own correlogram; the sorter's dip is shallow, narrow (under about 0.5 ms) and symmetric.
 
-**Two substantial units, partial notch (0.2-0.5).** The hardest. One neuron with some foreign spikes in one piece,
-or two cells with an unusually deep sorter dip. Read the fine correlogram's shape (a refractory gap has steep edges
-at about 1-1.5 ms and recovers; a sorter dip is shallow and narrow), check `neighbours.py` for the local baseline,
-and check whether merging adds pairs near zero to the cleaner unit. Unresolved: keep apart.
+**Possible mixture.** A unit over the foreign-spike limit beyond chance, or whose amplitude shows two bands. Run
+`mixture.py`: two neurons give two components with each half cleaner than the whole and a between-halves centre near
+what unrelated cells show; one neuron gives halves sharing a refractory gap (between-halves seen/expected near 0),
+whatever the fit prefers. A real mixture is labelled mua with "mixture" in the reason (it cannot be split yet).
+
+**Two substantial units, partial gap (0.2-0.5).** One neuron with foreign spikes in one piece, or two look-alike
+cells. Use the look-alike control and the gap's shape as above, and check whether merging adds pairs near zero to the
+cleaner unit (merged_foreign against each piece's own). Unresolved: keep apart.
+
+**Large groups.** The evidence lists only some pairs. Work out the structure first: `timecourse.py` on all units to
+see which take turns and which co-fire, then `ccg.py` for each pair you would merge. Merge only sets in which every
+unit is tied to the rest by evidence you have seen.

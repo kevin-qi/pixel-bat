@@ -505,7 +505,7 @@ function markOther() {
 // How a curation groups and labels original units, in words: "257+827 good  |  1121 few spikes"
 const grouping = (unitOfOriginal, originals) => [...new Set(originals.map(m => unitOfOriginal.get(m)))].map(u => `${u.members.join('+')} ${u.label ? word(u.label) : 'no label'}`).join('  |  ');
 // Whether a unit is listed under the "show" choice
-const unsure = u => u.note && (!/^(3 of 3 reviewers|2 of 2 reviewers|1 reviewer, as proposed|fragment rule)/.test(u.note.by) || u.note.confidence < 0.8);
+const unsure = u => u.note && (!/^(rule: clean unit|3 of 3 reviewers|2 of 2 reviewers)(, challenger agrees)?$/.test(u.note.by) || u.note.confidence < 0.8);
 const wanted = u => S.show === 'all' || (S.show === 'unsure' ? unsure(u) : u.other !== null && u.other !== (u.label || 'no label'));
 // The reason logged with the decision on each selected unit, and the comparison's label
 function drawNote() {

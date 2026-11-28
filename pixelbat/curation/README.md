@@ -84,6 +84,10 @@ The "Export" button, or `pixelbat-curate export SORT CURATION`. It writes `curat
 - `cluster_KSLabel.tsv`, `cluster_ContamPct.tsv`, `cluster_Amplitude.tsv`, `curation_quality.tsv` (continuous
   contamination numbers of every unit), the templates and channel files Phy opens a sort with, `params.py` pointing at
   the recording, and a copy of the decision log
+- `curation_quality.tsv` also holds `pairs_expected_session_rate` and `foreign_spikes_session_rate`: the same refractory
+  pairs against the unit's session-average rate instead of its own 10-50 ms rate. The two bracket the truth (own rate:
+  exact when foreign spikes share the unit's active episodes; session rate: exact when they are independent of them),
+  and a unit with few `pairs_expected` is untested by either.
 - `cluster_members.tsv` (`cluster_id`, `original_cluster_id`): the Kilosort clusters each exported unit is made of, one
   row per original cluster; the spikes below an amplitude floor list the cluster they were taken from
 - `candidate_pairs.tsv` (`cluster_id_a`, `cluster_id_b`, `proposed_by`, `decision`, `flagged_a`, `flagged_b`): every

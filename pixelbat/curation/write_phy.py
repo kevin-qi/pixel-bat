@@ -114,7 +114,12 @@ def export(sort, log, out):
     for cluster in info.index:
         samples = spike_times[keep][curated[keep] == cluster]
         seen, expected, foreign = foreign_spikes(samples, params['sample_rate'])
+        # The same pairs against the unit's session-average rate: an upper bound, exact when the foreign spikes fire
+        # independently of the unit's own episodes; against its own 10-50 ms rate (above) it is exact when they share them
+        expected_session = len(samples) ** 2 / n_samples * (int(0.00125 * params['sample_rate']) - int(0.00025 * params['sample_rate']))
         quality.append({'cluster_id': cluster, 'foreign_spikes': foreign, 'pairs_seen': seen, 'pairs_expected': expected,
+                        'pairs_expected_session_rate': expected_session,
+                        'foreign_spikes_session_rate': 1 - np.sqrt(1 - min(seen / expected_session, 1)) if expected_session > 0 else np.nan,
                         'kilosort_ratio': info.loc[cluster, 'ContamPct'] / 100, 'intervals_0.25_to_1.25ms': short_interval_share(samples, params['sample_rate'])})
     pd.DataFrame(quality).to_csv(os.path.join(out, 'curation_quality.tsv'), sep='\t', index=False)
 

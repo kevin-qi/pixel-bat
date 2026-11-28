@@ -1,32 +1,35 @@
-"""The sorter's own dip at overlapping spikes, measured on a unit's neighbours: neighbours.py SORT A RADIUS_UM.
+"""The centre test of one unit with each of its neighbours, the control for a pair under question:
+neighbours.py SORT A RADIUS_UM.
 
-For every cluster whose peak channel is within RADIUS_UM of A's, the cross-correlogram centre (within 1.25 ms) as a
-share of its flanks (2 to 5 ms), with the pairs expected in the centre. Most neighbours are other cells, so the
-bulk of these ratios is what two different cells look like in this recording; a pair far below it is unusual.
+For every cluster whose template peaks within RADIUS_UM of A's: the centre pairs seen and expected exactly as in the
+evidence, and its footprint correlation with A. Most neighbours are other cells; those with a footprint like A's
+(r >= 0.9) show how deep the sorter's own dip at overlapping spikes is here. A pair of one neuron sits far below them.
 """
-import os
 import sys
 
 import numpy as np
 
-from sortdata import RATE_HZ, lags_within, peak_channel, rows_of, spike_table, units_of
+from sortdata import RATE_HZ, centre_test, footprints, lags_within, rows_of, spike_table, units_of
 
 sort, spec, radius = sys.argv[1], sys.argv[2], float(sys.argv[3])
 spike_times, spike_clusters = spike_table(sort)
-channel_xy = np.load(os.path.join(sort, 'channel_positions.npy'))
+amplitude, channel_xy = footprints(sort)
 home = units_of(spec)
 a = spike_times[rows_of(spike_clusters, home)]
-here = channel_xy[peak_channel(sort, home[0])]
-reach = int(0.005 * RATE_HZ)
-print(f'neighbours of {spec} ({len(a)} spikes) within {radius:.0f} um')
-print('cluster  spikes  um_away  centre_expected  centre_seen  centre/flank')
+peak = channel_xy[amplitude[home[0]].argmax()]
+near = np.linalg.norm(channel_xy - peak, axis=1) <= 100
 rows = []
 for cluster in np.unique(spike_clusters):
-    away = np.linalg.norm(channel_xy[peak_channel(sort, cluster)] - here)
+    away = np.linalg.norm(channel_xy[amplitude[cluster].argmax()] - peak)
     if cluster not in home and away <= radius:
         b = spike_times[spike_clusters == cluster]
-        lags = np.abs(lags_within(a, b, reach)) / RATE_HZ * 1000
-        flank_per_ms = np.sum(lags >= 2) / 6
-        rows.append((cluster, len(b), away, flank_per_ms * 2.5, int(np.sum(lags < 1.25))))
-for cluster, n, away, expected, seen in sorted(rows, key=lambda row: -row[3]):
-    print(f'{cluster:7d}  {n:6d}  {away:7.0f}  {expected:15.1f}  {seen:11d}  {seen / expected if expected else float("nan"):12.2f}')
+        seen, flank, wide, share = centre_test(lags_within(a, b, int(0.05 * RATE_HZ)))
+        rows.append((max(flank, wide), cluster, len(b), away, seen, share, np.corrcoef(amplitude[home[0]][near], amplitude[cluster][near])[0, 1]))
+print(f'neighbours of {spec} ({len(a)} spikes) within {radius:.0f} um, most expected centre pairs first')
+print('cluster  spikes  um_away  footprint_r  centre_expected  centre_seen  seen/expected')
+for expected, cluster, n, away, seen, share, footprint_r in sorted(rows, reverse=True):
+    print(f'{cluster:7d}  {n:6d}  {away:7.0f}  {footprint_r:11.2f}  {expected:15.1f}  {seen:11d}  {share:13.2f}')
+testable = [(share, footprint_r) for expected, _, _, _, _, share, footprint_r in rows if expected >= 10]
+alike = [share for share, footprint_r in testable if footprint_r >= 0.9]
+print(f'median seen/expected over the {len(testable)} neighbours with 10 or more expected: {np.median([s for s, _ in testable]) if testable else float("nan"):.2f}; '
+      f'over the {len(alike)} with footprint r >= 0.9: {np.median(alike) if alike else float("nan"):.2f}')

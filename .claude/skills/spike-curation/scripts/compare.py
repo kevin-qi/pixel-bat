@@ -1,6 +1,6 @@
 """LLM curation against Kevin's on one session and sort, by original Kilosort unit: label confusion, good agreement,
 merge decisions per listed group/pair, and every disagreement with the evidence and the agents' reason:
-compare.py SORT REFERENCE FOLDER (REFERENCE is the name of Kevin's curation of SORT; FOLDER the agents' results)."""
+compare.py SORT REFERENCE CURATION FOLDER (REFERENCE and CURATION are curations of SORT, a person's and the agents'; FOLDER the agents' results)."""
 import glob
 import json
 import sys
@@ -10,7 +10,7 @@ import pandas as pd
 
 from pixelbat.curation.state import current_state, duplicate_window, not_duplicate, not_undone, read_log
 
-sort, reference, folder = sys.argv[1:4]
+sort, reference, curation, folder = sys.argv[1:5]
 ids = pd.read_csv(f'{sort}/curation/cache/units.csv', index_col='cluster_id').index
 spike_times = np.load(f'{sort}/spike_times.npy').ravel()
 spike_clusters = np.load(f'{sort}/spike_clusters.npy').ravel()
@@ -34,6 +34,7 @@ def markdown(table):
 
 def by_original(log):
     """Label and current unit of every original unit."""
+    open(log).close()
     members, labels, _, _, _ = current_state(ids, not_undone(read_log(log)))
     # A unit under 500 spikes without a label is few, as the tool labels it
     labels = {u: labels.get(u, 'few' if spikes(parts) < 500 else None) for u, parts in members.items()}
@@ -43,7 +44,7 @@ def by_original(log):
 
 
 kevin, kevin_members = by_original(f'{sort}/curation/logs/{reference}.jsonl')
-llm, llm_members = by_original(f'{folder}/curation_log.jsonl')
+llm, llm_members = by_original(f'{sort}/curation/logs/{curation}.jsonl')
 
 # Reasons and evidence of every item the LLM decided, over all passes
 final, items, blocks, single = {}, {}, {}, {}
