@@ -49,20 +49,30 @@
   #help { position: fixed; inset: 5% 14%; background: var(--bg); border: 1px solid var(--line); padding: 14px 28px; overflow: auto;
           box-shadow: 0 4px 30px #0007; display: none; line-height: 1.6; font-size: 15px; z-index: 5; }
   #help h3 { margin: 4px 0 8px; }
-  #opener { position: fixed; inset: 6% 16%; background: var(--bg); border: 1px solid var(--line); padding: 14px 28px; overflow: auto;
-            box-shadow: 0 4px 30px #0007; display: none; font-size: 15px; z-index: 6; }
-  #opener h3 { margin: 14px 0 6px; } #opener .line { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
-  #opener input { font: inherit; height: 22px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; }
-  #path { flex: 1 1 auto; font-family: monospace; } #folderNote { margin: 6px 0; } #folderNote code { user-select: all; background: var(--key); padding: 2px 6px; border-radius: 3px; }
-  #opener .entry { display: flex; gap: 12px; padding: 3px 6px; cursor: pointer; border-radius: 3px; } #opener .entry:hover { background: var(--key); }
-  #opener .entry span:first-child { flex: 1 1 auto; font-family: monospace; overflow-wrap: anywhere; } #opener .entry .dim { opacity: 0.6; white-space: nowrap; }
+  #opener { position: fixed; inset: 7% 12%; background: var(--bg); border-radius: 14px; padding: 18px 22px; overflow: hidden; display: none; flex-direction: column; gap: 12px;
+            box-shadow: 0 0 0 100vmax #0006, 0 12px 48px #0008; font-size: 14px; z-index: 6; }
+  #opener .head { display: flex; align-items: center; gap: 10px; } #opener .head b { font-size: 17px; margin-right: auto; }
+  #opener input { font: inherit; height: 30px; box-sizing: border-box; background: var(--key); color: var(--fg); border: 1px solid transparent; border-radius: 8px; padding: 0 10px; outline: none; }
+  #opener input:focus { border-color: var(--accent); background: var(--bg); }
+  #opener button { font: inherit; height: 30px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; }
+  #opener button:hover { background: var(--key); } #opener button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  #opener button.plain { border-color: transparent; color: var(--fg2); padding: 0 8px; }
+  #path { font-family: ui-monospace, monospace; font-size: 13px; width: 100%; flex: 0 0 auto; } #opener .head { flex: 0 0 auto; }
+  #panes { display: grid; grid-template-columns: 22% 1fr 34%; gap: 14px; flex: 1 1 auto; min-height: 0; }
+  #panes > div { overflow: auto; background: var(--key); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+  #panes input { background: var(--bg); } #filter { margin-bottom: 4px; flex: 0 0 auto; }
+  #opener h4 { margin: 10px 8px 4px; font-size: 11px; font-weight: 600; color: var(--fg2); text-transform: uppercase; letter-spacing: 0.06em; }
+  #opener .entry { display: flex; align-items: center; gap: 8px; padding: 6px 8px; cursor: pointer; border-radius: 7px; border-left: 3px solid transparent; }
+  #opener .entry:hover { background: var(--bg); } #opener .entry.picked { background: var(--bg); border-left-color: var(--accent); font-weight: 600; }
+  #opener .entry > span:first-child { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #opener .entry .dim { color: var(--fg2); font-size: 12px; font-weight: 400; white-space: nowrap; }
+  #opener .entry .tag { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: #fff; }
+  #opener .entry .tag.off { background: var(--line); color: var(--fg); }
+  #opener .entry.folder > span:first-child::before { content: ''; display: inline-block; width: 12px; height: 9px; margin-right: 8px; border: 1.5px solid var(--fg2); border-radius: 2px; opacity: 0.7; }
+  #curationList .entry { flex-direction: column; align-items: stretch; gap: 1px; } #curationList .entry > span:first-child { font-family: ui-monospace, monospace; font-size: 13px; } #curationList .entry .dim { white-space: normal; }
+  #sortName { font-weight: 600; font-size: 15px; margin: 6px 8px 0; overflow-wrap: anywhere; } #folderNote { margin: 4px 8px; color: var(--fg2); } #folderNote code { user-select: all; background: var(--bg); padding: 2px 6px; border-radius: 4px; }
+  #newCuration { display: none; gap: 6px; padding: 8px 4px 2px; margin-top: auto; } #newName { flex: 1 1 auto; min-width: 0; font-family: ui-monospace, monospace; font-size: 13px; }
   #note { padding: 2px 12px; font-size: 12px; min-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid var(--line); }
-  #panes { display: grid; grid-template-columns: 24% 1fr 36%; gap: 10px; height: 64vh; } #panes > div { overflow: auto; border: 1px solid var(--line); border-radius: 4px; padding: 4px; }
-  #opener h4 { margin: 8px 6px 4px; font-size: 11px; font-weight: 600; opacity: 0.6; text-transform: uppercase; letter-spacing: 0.04em; } #opener .entry.picked { background: var(--key); font-weight: 600; }
-  #sortName { font-family: monospace; font-weight: 600; margin: 6px; overflow-wrap: anywhere; } #newCuration { display: none; padding: 0 6px; } #newName { flex: 1 1 auto; font-family: monospace; min-width: 0; } #curationList .entry { flex-direction: column; gap: 0; } #curationList .entry span:first-child { overflow-wrap: normal; }
-  #known { border-collapse: collapse; width: 100%; } #known th { text-align: left; padding: 3px 12px 3px 6px; cursor: pointer; white-space: nowrap; border-bottom: 1px solid var(--line); user-select: none; }
-  #known td { padding: 3px 12px 3px 6px; white-space: nowrap; } #known td:first-child { font-family: monospace; white-space: normal; overflow-wrap: anywhere; width: 100%; }
-  #known tbody tr { cursor: pointer; } #known tbody tr:hover { background: var(--key); } #known .dim { opacity: 0.6; } #known tr.current td:first-child { font-weight: 600; } #under { opacity: 0.6; font-family: monospace; margin: 4px 6px; }
   #loading { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); width: min(620px, 80vw); background: var(--bg); border: 1px solid var(--line);
              padding: 14px 28px 20px; box-shadow: 0 4px 30px #0007; display: none; font-size: 15px; z-index: 7; }
   #loading h3 { margin: 4px 0 12px; overflow-wrap: anywhere; } #loading .step { margin: 7px 0 3px; opacity: 0.55; } #loading .step.now { opacity: 1; font-weight: 600; }
@@ -116,14 +126,14 @@
   <div id="loadingFailed"><button id="another">Open another sort…</button></div>
 </div>
 <div id="opener">
-  <div class="line"><input id="path" type="text" spellcheck="false" placeholder="/path/to/a/folder"><button id="pin" title="Add the folder listed below to the favourites">Pin folder</button><button id="closeOpener">Close</button></div>
+  <div class="head"><b>Open a sort</b><span class="dim">Curator</span><input id="user" type="text" size="12" spellcheck="false" title="Saved with every decision you make"><button id="closeOpener" class="plain" title="Close (Esc)">✕</button></div>
+  <input id="path" type="text" spellcheck="false" placeholder="Paste a folder path (Windows or Linux) and press Enter">
   <div id="panes">
-    <div><h4>Favourites</h4><div id="roots"></div><h4>Recent sorts</h4><div id="recent"></div></div>
-    <div id="folders"></div>
+    <div><h4>Favourites</h4><div id="roots"></div><button id="pin" class="plain" title="Add the folder shown in the middle to the favourites">+ Pin this folder</button><h4>Recent</h4><div id="recent"></div></div>
+    <div><input id="filter" type="text" spellcheck="false" placeholder="Filter by any words"><h4 id="foundHead">Sorts in this folder</h4><div id="found"></div><h4>Folders</h4><div id="folders"></div></div>
     <div><div id="sortName"></div><div id="folderNote"></div><h4>Curations</h4><div id="curationList"></div>
-      <div id="newCuration" class="line"><input id="newName" type="text" spellcheck="false" title="Name of a new curation"><button id="go" title="Open the selected curation (Enter, or double click)">Open</button><button id="duplicate" title="Open a copy of the selected curation under the name on the left">Duplicate</button></div></div>
+      <div id="newCuration"><input id="newName" type="text" spellcheck="false" title="Name of a new curation"><button id="go" class="primary" title="Open the selected curation (Enter, or double click)">Open</button><button id="duplicate" title="Open a copy of the selected curation under the name on the left">Duplicate</button></div></div>
   </div>
-  <div class="line" style="margin-top: 12px">Curator <input id="user" type="text" size="14" spellcheck="false" title="Saved with every decision you make"></div>
 </div>
 <div id="help">
   <h3>Keys</h3>
@@ -324,39 +334,65 @@ async function loadSorts() {
     entry.append(name, cross);
     return entry;
   };
-  document.getElementById('roots').replaceChildren(...roots.map(root => place(root, root, () => saveRoots(roots.filter(r => r !== root)))));
+  document.getElementById('roots').replaceChildren(...roots.map(root => place(root.split('/').slice(-2).join('/'), root, () => saveRoots(roots.filter(r => r !== root)))));
   // The ten sorts opened last
   document.getElementById('recent').replaceChildren(...recent.filter(s => s.opened).slice(0, 10).map(s => place(shortName(s.sort), s.sort, () => fetch('/forget', {method: 'POST', body: JSON.stringify({sort: s.sort})}))));
 }
 const saveRoots = roots => fetch('/roots', {method: 'POST', body: JSON.stringify({roots})});
-// One folder in the dialog's middle pane; a folder that is itself a sort is shown selected in its parent
+// One folder in the dialog's middle pane: its folders at once, then every sort below it; a folder that is itself a sort is shown selected in its parent
 async function showFolder(path) {
-  document.getElementById('opener').style.display = 'block';
+  document.getElementById('opener').style.display = 'flex';
   const response = await fetch(`/folder?path=${encodeURIComponent(path)}`), asked = await response.json();
   // A folder that is not there: the home folder is listed instead
   if (!response.ok) return showFolder(S.home);
   const folder = asked.sort ? await getJSON(`/folder?path=${encodeURIComponent(asked.parent)}`) : asked;
   S.folder = folder.path;
-  document.getElementById('path').value = folder.path;
-  const entries = [{name: '..', path: folder.parent}, ...folder.folders.map(f => ({...f, path: `${folder.path}/${f.name}`}))];
-  document.getElementById('folders').replaceChildren(...entries.map(f => {
-    const entry = document.createElement('div'), name = document.createElement('span'), tag = document.createElement('span');
-    entry.className = 'entry'; entry.dataset.path = f.path; name.textContent = f.name; tag.className = 'dim';
-    tag.textContent = f.prepared ? 'sort' : f.sort ? 'sort, not prepared' : '';
-    // A click selects a sort and enters any other folder; a double click opens the sort's selected curation
-    entry.addEventListener('click', () => f.sort ? pickSort(f.path, f.prepared) : showFolder(f.path));
-    if (f.sort) entry.addEventListener('dblclick', () => openPicked(null));
-    entry.append(name, tag);
+  document.getElementById('path').value = folder.path; document.getElementById('filter').value = '';
+  const row = (kind, label, path, tag, on) => {
+    const entry = document.createElement('div'), name = document.createElement('span');
+    entry.className = 'entry ' + kind; entry.dataset.path = path; entry.title = path;
+    // A sort's name: the session, then its folder in grey
+    const [first, ...rest] = label.split(' · ');
+    name.append(first, ...(rest.length ? [Object.assign(document.createElement('span'), {className: 'dim', textContent: '  ' + rest.join(' · ')})] : []));
+    entry.append(name, ...(tag ? [Object.assign(document.createElement('span'), {className: 'tag' + (on ? '' : ' off'), textContent: tag})] : []));
+    return entry;
+  };
+  const sortRow = (label, sort, isPrepared) => {
+    const entry = row('sort', label, sort, isPrepared ? '' : 'not prepared', false);
+    // A click selects a sort; a double click opens its selected curation
+    entry.addEventListener('click', () => pickSort(sort, isPrepared));
+    entry.addEventListener('dblclick', () => openPicked(null));
+    return entry;
+  };
+  document.getElementById('folders').replaceChildren(...[{name: '..', path: folder.parent}, ...folder.folders.filter(f => !f.sort).map(f => ({name: f.name, path: `${folder.path}/${f.name}`}))].map(f => {
+    const entry = row('folder', f.name, f.path, '', false);
+    entry.addEventListener('click', () => showFolder(f.path));
     return entry;
   }));
+  // The sorts directly inside at once; those further below as soon as the app has found them
+  const direct = folder.folders.filter(f => f.sort).map(f => sortRow(f.name, `${folder.path}/${f.name}`, f.prepared));
+  document.getElementById('found').replaceChildren(...direct);
+  document.getElementById('foundHead').textContent = 'Sorts in this folder · looking…';
+  getJSON(`/find?path=${encodeURIComponent(folder.path)}`).then(found => {
+    if (S.folder !== folder.path) return;
+    document.getElementById('found').replaceChildren(...found.map(s => sortRow(shortName(s.sort), s.sort, s.prepared)));
+    document.getElementById('foundHead').textContent = `Sorts in this folder · ${found.length}`;
+    for (const entry of document.querySelectorAll('#found .entry')) entry.classList.toggle('picked', S.picked !== null && entry.dataset.path === S.picked.sort);
+    filterEntries();
+  });
   return asked.sort ? pickSort(asked.path, asked.prepared) : pickSort(null, false);
+}
+// The filter: entries of the middle pane whose text has every word typed
+function filterEntries() {
+  const words = document.getElementById('filter').value.toLowerCase().split(/\s+/).filter(w => w);
+  for (const entry of document.querySelectorAll('#found .entry, #folders .entry')) entry.style.display = words.every(w => entry.textContent.toLowerCase().includes(w)) ? '' : 'none';
 }
 // A sort selected in the dialog: its curations in the right pane, the one changed last selected, and a new one
 function pickSort(sort, isPrepared) {
   S.picking = (async () => {
     S.picked = null;
-    for (const entry of document.querySelectorAll('#folders .entry')) entry.classList.toggle('picked', entry.dataset.path === sort);
-    document.getElementById('sortName').textContent = sort ? shortName(sort) : 'Select a sort folder';
+    for (const entry of document.querySelectorAll('#found .entry')) entry.classList.toggle('picked', entry.dataset.path === sort);
+    document.getElementById('sortName').textContent = sort ? shortName(sort) : 'Select a sort';
     document.getElementById('newCuration').style.display = sort && isPrepared ? 'flex' : 'none';
     document.getElementById('folderNote').replaceChildren(...(sort && !isPrepared ? ['This sort is not prepared for curation yet. In a terminal: ', Object.assign(document.createElement('code'), {textContent: `pixelbat-curate prepare '${sort}'`})] : []));
     document.getElementById('curationList').replaceChildren();
@@ -2424,8 +2460,8 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const help = document.getElementById('help'), box = document.getElementById('goto'), opener = document.getElementById('opener');
   // The open dialog takes the keys: Enter opens the typed folder, Esc closes it
-  if (opener.style.display === 'block') {
-    if (e.key === 'Enter') e.target.id === 'path' ? showFolder(e.target.value.trim()) : openPicked(null);
+  if (opener.style.display === 'flex') {
+    if (e.key === 'Enter' && e.target.id !== 'filter') e.target.id === 'path' ? showFolder(e.target.value.trim()) : openPicked(null);
     if (e.key === 'Escape') opener.style.display = 'none';
     return;
   }
@@ -2508,6 +2544,7 @@ document.getElementById('session').addEventListener('change', e => { e.target.bl
 document.getElementById('open').addEventListener('click', e => { e.target.blur(); loadSorts(); showFolder(S.name ? S.name.split('/').slice(0, -1).join('/') : S.home); });
 document.getElementById('go').addEventListener('click', () => openPicked(null));
 document.getElementById('duplicate').addEventListener('click', () => { if (S.picked && S.picked.curation) openPicked(S.picked.curation); });
+document.getElementById('filter').addEventListener('input', filterEntries);
 document.getElementById('pin').addEventListener('click', async () => { await saveRoots([...new Set([...S.roots, S.folder])]); loadSorts(); });
 document.getElementById('another').addEventListener('click', () => { document.getElementById('loading').style.display = 'none'; loadSorts(); showFolder(S.home); });
 document.getElementById('closeOpener').addEventListener('click', () => { document.getElementById('opener').style.display = 'none'; });

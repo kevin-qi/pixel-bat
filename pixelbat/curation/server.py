@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -27,6 +28,7 @@ loaded = {}  # the 3 sorts opened last
 answering = []  # requests being answered; the background work waits while there are any
 lock = threading.Lock()
 ROOTS = os.path.expanduser('~/.pixelbat/roots.json')  # favourite folders of the open dialog
+DRIVES = os.path.expanduser('~/.pixelbat/drives.json')  # Windows drives and where each is mounted here: {"Z:": "/mnt/pool2"}
 
 
 def known_sorts():
@@ -71,6 +73,26 @@ def new_name(sort):
     today = 'curation_' + time.strftime('%y%m%d')
     taken = {curation['name'] for curation in curations(sort)}
     return next(name for name in [today] + [f'{today}_{k}' for k in range(2, 1000)] if name not in taken)
+
+
+def local_path(path):
+    """A typed or pasted folder as a path on this machine: a Windows path goes through the drives file."""
+    path = path.strip().strip('"')
+    if len(path) > 1 and path[1] == ':':
+        path = json.load(open(DRIVES))[path[:2].upper()] + path[2:].replace('\\', '/')
+    return os.path.normpath(path)
+
+
+def sorts_under(folder, depth):
+    """Sort folders up to depth levels below a folder."""
+    found = []
+    for entry in os.scandir(folder):
+        if entry.is_dir() and not entry.name.startswith('.'):
+            if os.path.exists(os.path.join(entry.path, 'params.py')):
+                found.append(entry.path)
+            elif depth > 1:
+                found += sorts_under(entry.path, depth - 1)
+    return found
 
 
 def prepared(folder):
@@ -162,12 +184,22 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({'user': os.environ.get('USER', os.environ.get('USERNAME')), 'home': os.path.expanduser('~'), 'sorts': sorts})
         if parts[0] == 'folder':
             # One folder: whether it is a sort (a Kilosort output folder), whether prepared, and its subfolders
-            folder = os.path.normpath(query['path'][0])
+            folder = local_path(query['path'][0])
             inside = sorted(entry.name for entry in os.scandir(folder) if entry.is_dir() and not entry.name.startswith('.'))
             return self.send_json({'path': folder, 'parent': os.path.dirname(folder), 'sort': os.path.exists(os.path.join(folder, 'params.py')),
                                    'prepared': prepared(folder),
                                    'folders': [{'name': name, 'sort': os.path.exists(os.path.join(folder, name, 'params.py')),
                                                 'prepared': prepared(os.path.join(folder, name))} for name in inside]})
+        if parts[0] == 'find':
+            # The sorts up to 4 folders below one folder (a dataset root: session, ephys, recording, sort)
+            # Each folder inside is searched in its own thread: on a network disk the time is all waiting
+            folder = os.path.normpath(query['path'][0])
+            inside = [entry.path for entry in os.scandir(folder) if entry.is_dir() and not entry.name.startswith('.')]
+            here = [path for path in inside if os.path.exists(os.path.join(path, 'params.py'))]
+            with ThreadPoolExecutor(16) as pool:
+                below = pool.map(sorts_under, [path for path in inside if path not in here], [3] * len(inside))
+                found = sorted(here + [sort for sorts in below for sort in sorts])
+                return self.send_json([{'sort': sort, 'prepared': ready} for sort, ready in zip(found, pool.map(prepared, found))])
         if parts[0] == 'curations':
             # The curations of one sort and the name a new one would get
             sort = os.path.normpath(query['sort'][0])
