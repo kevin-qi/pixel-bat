@@ -222,7 +222,7 @@ const LABELS = ['good', 'mua', 'noise', 'unstable', 'few'];
 const WORDS = {non_soma: 'non-somatic', few: 'few spikes'};
 const SECTIONS = [['groups', 'Merge groups'], ['possible', 'Possible merges'], ['uncertain', 'Uncertain'], ['good', 'Bombcell proposes good'],
                   ['mua', 'Bombcell proposes mua'], ['non_soma', 'Bombcell proposes non-somatic'], ['noise', 'Bombcell proposes noise'], ['few', 'Few spikes (under 500)']];
-const ROW = 96, TILE_MIN = 270, TILE_H = 172, HEAD = 32, TEXT_W = 360, CHECK_W = 34, TILE_SITES = 3, DENSITY_SITES = 4, AXIS_H = 15, MANY = 16, STRIP_H = 44;
+const ROW = 96, TILE_MIN = 270, TILE_H = 172, HEAD = 32, TEXT_W = 360, CHECK_W = 34, TILE_SITES = 3, DENSITY_SITES = 4, AXIS_H = 15, CAPTION = 22, MANY = 16, STRIP_H = 44;
 // Bombcell's tests, in plain words (the presence limit comes from the session)
 const TESTS = {num_spikes: 'few spikes', num_negative_peaks: 'several troughs', num_positive_peaks: 'several peaks', peak_to_trough_duration: 'odd trough–peak width',
                peak_after_to_trough_ratio: 'large after-peak', exp_decay: 'no spatial decay', waveform_baseline_flatness: 'noisy baseline'};
@@ -759,13 +759,13 @@ const KILOSORT = {'merged (template match)': 'would merge (template match)', 'ke
 function strip(g, units) {
   const merged = g.if_merged, pairs = together(units.length === 1 ? originalsOf(units[0]) : units, g.pairs).pairs;
   const similarity = g.similarity === null ? '–' : `${pairs.length === 1 ? '' : '≥ '}${g.similarity.toFixed(2)}`;
-  const you = {null: 'not decided', 'merged in part so far': 'merged in part'}[decisionOf(g)] || decisionOf(g), originals = units.flatMap(u => u.members).sort((a, b) => a - b);
+  const you = {null: 'not decided', 'merged in part so far': 'merged in part'}[decisionOf(g)] || decisionOf(g);
+  // What this app proposed of its own, if anything
+  const app = [g.section === 'possible' ? 'found by its search' : g.proposer ? '' : 'similar waveforms', pairs.some(p => p.shared) ? 'duplicate spikes' : ''].filter(Boolean).join(', ');
   return [[['Kilosort: ', T.text2], [g.kilosort.split('; ').map(k => KILOSORT[k]).join('; '), T.text], [` (similarity ${similarity})`, T.text2]],
           [['Bombcell if merged: ', T.text2], [word(merged.bombcell), T.ink[merged.bombcell]]],
-          [['this app: ', T.text2], [[g.section === 'possible' ? 'found by its search' : g.proposer ? '' : 'similar waveforms', pairs.some(p => p.shared) ? 'duplicate spikes' : ''].filter(Boolean).join(', ') || 'no proposal of its own', T.text]],
-          // With a comparison: both curations' grouping and labels of the group's original units, by name
-          ...(S.otherOf ? [[[`${S.curation}: `, T.text2], [grouping(S.homeOf, originals), T.text]], [[`${S.compare}: `, T.text2], [grouping(S.otherOf, originals), T.text]]]
-              : [[[`${S.curation}: `, T.text2], [you, T.text]]])];
+          ...(app ? [[['this app: ', T.text2], [app, T.text]]] : []),
+          [[`${S.curation}: `, T.text2], [you, T.text]]];
 }
 // List of lines: section headers, merge groups, unit rows, tile rows. Nothing leaves the list when labelled, unless only
 // what remains is shown (S.remaining)
@@ -808,9 +808,12 @@ function buildLines() {
         const title = g.units.length === 1 ? `${units[0].members.join(' + ')} → ${units[0].unit}` : g.units.join(' + ');
         const titleLines = wrapped(measure, title, TEXT_W - 30, 'bold 15px system-ui');
         const stripLines = drawParts(measure, stripParts(g, g.units.map(unitOf)), 12, 0, list.clientWidth - 24, '600 13px system-ui', false, 17);
-        const head = 8 + 17 * (titleLines.length + stripLines) + (collapsed ? 4 : 20);
-        lines.push({type: 'group', group: g, units, title: titleLines, head, collapsed, isNew: section === 'possible' && units.length === 2 && !g.kept && !S.firstPairs.has(g.units.join('+')),
-                    h: collapsed ? head : head + ROW * units.length + AXIS_H});
+        // With a comparison that differs here: the comparison's units of the same original units, as a second block of rows
+        const differs = S.otherOf && !collapsed && g.units.map(unitOf).some(u => u.other !== (u.label || 'no label'));
+        const other = differs ? [...new Set(g.units.flatMap(id => unitOf(id).members).map(m => S.otherOf.get(m)))] : [];
+        const head = 8 + 17 * (titleLines.length + stripLines) + (collapsed ? 4 : 20) + (other.length ? CAPTION : 0);
+        lines.push({type: 'group', group: g, units, other, title: titleLines, head, collapsed, isNew: section === 'possible' && units.length === 2 && !g.kept && !S.firstPairs.has(g.units.join('+')),
+                    h: collapsed ? head : head + ROW * units.length + AXIS_H + (other.length ? CAPTION + ROW * other.length : 0)});
       }
       else if (section === 'uncertain') members.filter(shown).forEach((u, k) => lines.push({type: 'unit', section, units: [u], h: ROW + (k === 0 ? AXIS_H : 0), axis: k === 0}));
       else {
@@ -961,7 +964,7 @@ function padded(ctx, string, x, y, align) {
 // Waveform of a unit as traces on sites: its own mean, or the merged mean the server sends
 function traceOf(u) {
   const nt = S.A.waveform.shape[1], nc = S.A.waveform.shape[2], row = u.members.length === 1 ? S.rowOf.get(u.unit) : u.site_row;
-  const value = u.members.length === 1 ? (t, c) => S.A.waveform.data[(row * nt + t) * nc + c] : (t, c) => S.waveforms.get(u.unit)[t][c];
+  const value = u.members.length === 1 ? (t, c) => S.A.waveform.data[(row * nt + t) * nc + c] : (t, c) => (u.waveform || S.waveforms.get(u.unit))[t][c];
   return {value, site: c => [S.A.site_xy.data[(row * nc + c) * 2], S.A.site_xy.data[(row * nc + c) * 2 + 1]], nt, nc};
 }
 function tracePeak(trace) {
@@ -1423,6 +1426,13 @@ function drawLine(line, index) {
   } else if (line.type === 'unit') return [drawUnitRow(ctx, line.units[0], 0, w, colorOf(line.units[0], line), {scale: true, labels: true, ticks: line.axis})];
   else if (line.type === 'group') {
     groupHeader(ctx, line, w);
+    if (line.other.length) {
+      // Each block under its curation's name; the comparison's rows are for reading only
+      const y = line.head + ROW * line.units.length + AXIS_H, scales = groupScales(line);
+      text(ctx, S.curation, 12, line.head - 7, 'bold 13px system-ui', T.accent);
+      text(ctx, S.compare, 12, y + 16, 'bold 13px system-ui', T.accent);
+      line.other.forEach((u, k) => drawUnitRow(ctx, u, y + CAPTION + k * ROW, w, T.trace, {scale: 'bare', gridUnits: line.other, peak: scales.peak, sets: scales.sets}));
+    }
     return line.collapsed ? [] : line.units.map((u, k) => groupRow(ctx, line, k, true));
   } else line.units.forEach((u, k) => drawTile(ctx, u, k * S.tileW, line.h, line.axis));
 }
@@ -2532,6 +2542,11 @@ function setRemaining(on) {
 document.getElementById('show').addEventListener('change', e => { e.target.blur(); enqueue(() => { S.show = e.target.value; buildLines(); assignColors(); drawAll(); scrollToFocus(); }); });
 document.getElementById('compare').addEventListener('change', e => { e.target.blur(); enqueue(async () => {
   const other = e.target.value ? await getJSON(`/table?sort=${encodeURIComponent(S.name)}&curation=${encodeURIComponent(e.target.value)}`) : null;
+  const merged = other ? other.units.filter(u => u.members.length > 1) : [];
+  if (merged.length) {
+    const waveforms = await getJSON(`/waveforms?sort=${encodeURIComponent(S.name)}&curation=${encodeURIComponent(e.target.value)}&units=${merged.map(u => u.unit).join(',')}`);
+    for (const u of merged) u.waveform = waveforms[u.unit];
+  }
   S.compare = e.target.value; S.otherOf = other && new Map(other.units.flatMap(u => u.members.map(m => [m, u])));
   markOther(); buildLines(); assignColors(); drawAll(); scrollToFocus();
 }); });
