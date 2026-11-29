@@ -10,6 +10,7 @@ confidence and reason. Every valid reply and its tokens are saved, so a stopped 
 beyond the cap.
 """
 import collections
+import itertools
 import json
 import os
 import re
@@ -35,7 +36,7 @@ CONFIDENT = 0.7          # mean confidence of an agreeing majority
 SUBSTANTIAL = 1000       # spikes of a substantial unit
 GROUPS_PER_CALL = 4
 UNITS_PER_CALL = 16
-PASSES = 6
+PASSES = 8               # passes at most; pairs the app proposes only after that stay undecided and are listed
 SYSTEM = 'You are an expert spike-sorting curator. Follow the instructions in the user message exactly.'
 
 sort, curation, out, cap = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4]) * 1e6
@@ -56,16 +57,21 @@ def weighted_tokens():
     return float((tokens['input'] + 1.25 * tokens['cache_write'] + 0.1 * tokens['cache_read'] + 5 * tokens['output']).sum())
 
 
-def ask(prompt, model, folder, call, tools, system):
+def ask(prompt, model, call, tools, system, place):
     """One agent call in folder with the tools named; its reply. Its tokens are saved. A call that fails outright
     (no answer, or an error answer) is made again, three times in all."""
     for attempt in range(3):
         started = time.time()
         allowed = ['--tools', *sorted({tool.split('(')[0] for tool in tools}), '--allowedTools', *tools] if tools else ['--tools', '']
-        run = subprocess.run(['claude', '-p', '--model', model, *allowed, '--system-prompt', system, '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence',
-                              '--setting-sources', '', '--output-format', 'json'], input=prompt, cwd=folder, capture_output=True, text=True, timeout=7200)
-        answered = run.stdout.strip().startswith('{')
-        answer = json.loads(run.stdout) if answered else {'is_error': True, 'result': run.stderr[-500:], 'modelUsage': {}}
+        try:
+            run = subprocess.run(['claude', '-p', '--model', model, *allowed, '--system-prompt', system, '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence',
+                              '--setting-sources', '', '--output-format', 'json'], input=prompt, cwd=place, capture_output=True, text=True, timeout=7200)
+            answer = json.loads(run.stdout) if run.stdout.strip().startswith('{') else {'is_error': True, 'result': run.stderr[-500:]}
+        except subprocess.TimeoutExpired:
+            answer = {'is_error': True, 'result': 'no answer within 2 hours'}
+        answer = {'modelUsage': {}, 'result': '', **answer}
+        if answer.get('permission_denials'):
+            raise RuntimeError(f'{call}: a tool call was denied, so the agent could not do what it was asked: {answer["permission_denials"]}')
         rows = [{'call': call, 'model': used, 'input': u['inputTokens'], 'cache_write': u['cacheCreationInputTokens'],
                  'cache_read': u['cacheReadInputTokens'], 'output': u['outputTokens'], 'seconds': time.time() - started,
                  'time': time.strftime('%Y-%m-%dT%H:%M:%S')} for used, u in answer['modelUsage'].items()]
@@ -88,7 +94,9 @@ def decisions(reply, expected):
             d = json.loads(line)
             merge = [sorted(map(int, m)) for m in d['merge']]
             labels = {'+'.join(map(str, sorted(map(int, key.split('+'))))): label for key, label in d['labels'].items()}
-            decided[d['item']] = {'merge': sorted(merge), 'labels': dict(sorted(labels.items())), 'confidence': float(d['confidence']), 'why': d['why']}
+            if not 0 <= float(d['confidence']) <= 1:
+                raise ValueError(f'{d["item"]}: confidence {d["confidence"]} is not between 0 and 1')
+            decided[d['item']] = {'merge': sorted(merge), 'labels': dict(sorted(labels.items())), 'confidence': float(d['confidence']), 'why': str(d['why'])}
     if sorted(decided) != sorted(expected):
         raise ValueError(f'reply covers {sorted(decided)}, not {sorted(expected)}')
     for item, d in decided.items():
@@ -99,19 +107,23 @@ def decisions(reply, expected):
     return decided
 
 
-def decide(instructions, texts, expected, model, folder, call, tools, system):
+def decide(instructions, texts, expected, model, folder, call, tools, system, place):
     """Valid decisions for a batch of items. A valid reply is saved and reused; an invalid one is kept beside it and
     asked again with what was wrong, twice; then the batch is split in two, down to single items."""
     saved = f'{folder}/replies/{call}.txt'
     if os.path.exists(saved):
-        return decisions(open(saved).read(), expected)
+        try:
+            return decisions(open(saved).read(), expected)
+        except ValueError:
+            os.replace(saved, f'{folder}/replies/{call}.stale.txt')
     prompt = instructions + '\n\n'.join(texts[item] for item in expected) + '\n'
     wrong = ''
-    for attempt in range(3):
-        reply = ask(prompt + wrong, model, folder, f'{call}_try{attempt}' if attempt else call, tools, system)
+    split_before = len(expected) > 1 and any(os.path.exists(f'{folder}/replies/{call}{side}.txt') for side in 'ab')
+    for attempt in range(0 if split_before else 3):
+        reply = ask(prompt + wrong, model, f'{call}_try{attempt}' if attempt else call, tools, system, place)
         try:
             decided = decisions(reply, expected)
-        except (ValueError, KeyError, IndexError, TypeError, json.JSONDecodeError) as error:
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError, json.JSONDecodeError) as error:
             print(f'{call}: invalid reply (attempt {attempt + 1}): {error!r}', flush=True)
             open(f'{folder}/replies/{call}.invalid{attempt}.txt', 'w').write(reply)
             wrong = f'\nYour previous reply could not be used: {error}. Reply again in the reply format, every item, every unit exactly once.\n'
@@ -123,7 +135,7 @@ def decide(instructions, texts, expected, model, folder, call, tools, system):
     names = list(expected)
     halves = [names[:len(names) // 2], names[len(names) // 2:]]
     return {item: d for side, half in zip('ab', halves)
-            for item, d in decide(instructions, texts, {i: expected[i] for i in half}, model, folder, call + side, tools, system).items()}
+            for item, d in decide(instructions, texts, {i: expected[i] for i in half}, model, folder, call + side, tools, system, place).items()}
 
 
 def partition(decision):
@@ -160,6 +172,10 @@ def run_pass(folder):
     evidence = json.load(open(f'{folder}/evidence.json'))
     os.makedirs(f'{folder}/replies', exist_ok=True)
     os.makedirs(f'{folder}/cases', exist_ok=True)
+    # Agents work in a folder that holds only the figures, so that none can read another's reply or the evidence file
+    os.makedirs(f'{folder}/figures', exist_ok=True)
+    for figure in [name for name in os.listdir(folder) if name.endswith('.png')]:
+        shutil.copy(f'{folder}/{figure}', f'{folder}/figures/{figure}')
     if not os.path.exists(f'{folder}/final.json'):
         final, counts = decide_pass(folder, evidence, evidence['units'])
         if not final:
@@ -171,7 +187,7 @@ def run_pass(folder):
     subprocess.run([sys.executable, f'{HERE}/apply.py', sort, curation, folder], check=True)
     # Unproposed pairs decided in this pass are not searched again
     pairs = json.load(open(f'{out}/decided_pairs.json'))
-    new = [sorted(sorted(members) for members in item['members'].values()) for item in evidence['items'] if item['section'] == 'extra']
+    new = [sorted([sorted(a), sorted(b)]) for item in evidence['items'] if item['section'] == 'extra' for a, b in itertools.combinations(item['members'].values(), 2)]
     json.dump(pairs + [key for key in new if key not in pairs], open(f'{out}/decided_pairs.json', 'w'))
     open(f'{folder}/applied', 'w').close()
     return len(final)
@@ -205,7 +221,7 @@ def decide_pass(folder, evidence, units):
         def one(call):
             kind, name, batch = call
             instructions = open(f'{REFERENCES}/reviewer_{"reviewer" if kind == "reviewer" else "blind"}.md').read() + '\nITEMS\n'
-            return kind, decide(instructions, texts[kind], {item: expected[item] for item in batch}, REVIEWER, folder, name, ['Read'], reviewer_system)
+            return kind, decide(instructions, texts[kind], {item: expected[item] for item in batch}, REVIEWER, folder, name, ['Read'], reviewer_system, f'{folder}/figures')
         with ThreadPoolExecutor(6) as pool:
             for kind, decided in pool.map(one, calls):
                 for item, d in decided.items():
@@ -242,10 +258,11 @@ def decide_pass(folder, evidence, units):
 
     def investigate(item):
         os.makedirs(f'{folder}/cases/{item}', exist_ok=True)
+        shutil.copy(f'{folder}/{items[item]["figure"]}', f'{folder}/cases/{item}/{items[item]["figure"]}')
         brief = (open(f'{REFERENCES}/investigator.md').read().replace('SORT', sort).replace('PYTHON', sys.executable).replace('TOOLS', TOOLS)
-                 .replace('CASE', f'cases/{item}') + '\nITEMS\n')
+                 .replace('CASE/', '') + '\nITEMS\n')
         found = decide(brief, {item: full[item] + opinions[item]}, {item: expected[item]}, INVESTIGATOR, folder, f'investigator_{item}',
-                       ['Read', python_tools], deep_system)[item]
+                       ['Read', python_tools], deep_system, f'{folder}/cases/{item}')[item]
         shutil.copy(f'{folder}/replies/investigator_{item}.txt', f'{folder}/cases/{item}/report.md')
         return item, {**found, 'by': 'investigator'}
 
@@ -253,7 +270,7 @@ def decide_pass(folder, evidence, units):
         number, batch = call
         instructions = open(f'{REFERENCES}/adjudicator.md').read() + '\nITEMS\n'
         decided = decide(instructions, {item: full[item] + opinions[item] for item in batch}, {item: expected[item] for item in batch}, INVESTIGATOR, folder,
-                         f'adjudicator_b{number}', ['Read'], reviewer_system)
+                         f'adjudicator_b{number}', ['Read'], reviewer_system, f'{folder}/figures')
         return {item: {**d, 'by': 'adjudicator'} for item, d in decided.items()}
 
     with ThreadPoolExecutor(4) as pool:
@@ -277,13 +294,12 @@ for pass_number in range(PASSES):
     # A pass already applied is done; one stopped before that resumes from its saved evidence, replies and decisions
     if os.path.exists(f'{folder}/applied'):
         continue
-    if weighted_tokens() > cap:
+    # The cap stops a new pass from starting, not one already begun
+    if weighted_tokens() > cap and not os.path.exists(folder):
         raise RuntimeError(f'token cap passed: {weighted_tokens() / 1e6:.2f}M weighted')
     if run_pass(folder) == 0:
         shutil.rmtree(folder)
         break
-    if pass_number == PASSES - 1:
-        raise RuntimeError(f'{PASSES} passes and items were still open')
 
 ## Scan of the finished curation: nothing unlabelled or open; good neighbours sharing a refractory gap; good units over the limit
 shutil.rmtree(f'{out}/scan', ignore_errors=True)
@@ -292,10 +308,15 @@ scan = json.load(open(f'{out}/scan/evidence.json'))
 table = json.load(urllib.request.urlopen(f'{SERVER}/table?sort={asked}', timeout=3600))
 labels = pd.Series([u['label'] for u in table['units']]).value_counts(dropna=False).to_dict()
 summary = {'units': len(table['units']), 'merged': sum(len(u['members']) > 1 for u in table['units']), 'labels': labels, 'weighted_tokens': weighted_tokens(),
-           'double_counts': scan['double_counts'], 'over_limit': scan['over_limit'], 'unlabelled': scan['unlabelled']}
+           'double_counts': scan['double_counts'], 'over_limit': scan['over_limit'], 'unlabelled': scan['unlabelled'],
+           'undecided_possible_pairs': [item['units'] for item in scan['items'] if item['section'] == 'possible']}
 json.dump(summary, open(f'{out}/summary.json', 'w'), indent=1)
 print(f'{out}: {summary["units"]} units, {summary["merged"]} merged, labels {labels}; {weighted_tokens() / 1e6:.2f}M weighted tokens', flush=True)
 print(f'scan: {len(scan["double_counts"])} pairs of good neighbours sharing a refractory gap: {[(p["a"], p["b"]) for p in scan["double_counts"]]}; '
       f'{len(scan["over_limit"])} good units over the foreign-spike limit: {[u["unit"] for u in scan["over_limit"]]}', flush=True)
-if scan['unlabelled'] or scan['items']:
-    raise RuntimeError(f'the curation is not finished: {len(scan["unlabelled"])} units unlabelled, {len(scan["items"])} items open')
+# The app proposes a unit's next possible partner only once its best one is decided, so a few such pairs can remain
+# after the last pass: they stay two units and are exported as undecided candidate pairs
+print(f'{len(summary["undecided_possible_pairs"])} possible pairs proposed after the last pass are left undecided: {summary["undecided_possible_pairs"]}', flush=True)
+still_open = [item['item'] for item in scan['items'] if item['section'] != 'possible']
+if scan['unlabelled'] or still_open:
+    raise RuntimeError(f'the curation is not finished: {len(scan["unlabelled"])} units unlabelled, {len(still_open)} groups or unproposed pairs open')

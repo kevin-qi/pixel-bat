@@ -25,8 +25,9 @@ the same format a person makes in the curation app, so it is reviewed, amended a
 5. **Apply and repeat.** Decisions are posted to the app as the page posts them, each with its votes, confidence and
    reason, so any later round can find and revisit exactly the cases it wants; later passes label merged units and
    search them for further unproposed pairs.
-6. **Scan.** The finished curation is checked without agents: no unit unlabelled and no item open, else the run
-   fails; good neighbours that still share an empty correlogram centre and good units over the foreign-spike limit
+6. **Scan.** After at most 8 passes the curation is checked without agents: no unit unlabelled and no group or
+   unproposed pair open, else the run fails; possible pairs the app proposed only after the last pass stay two units
+   and are listed as undecided; good neighbours that still share an empty correlogram centre and good units over the foreign-spike limit
    are listed in `OUT/summary.json` for a person or a later round.
 
 The rules the agents follow are `references/rules.md`; the playbook for hard cases is `references/hard_cases.md`.

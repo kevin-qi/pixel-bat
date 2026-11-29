@@ -42,8 +42,9 @@ for item, d in final.items():
     decided = {}
     for key, label in d['labels'].items():
         unit = now[tuple(sorted(m for u in key.split('+') for m in members[int(u)]))]
-        # A unit under the spike-count limit is few without a decision; only noise is said of it
-        if unit['label'] != label and not (unit['auto_few'] and label != 'noise'):
+        # A label is posted for a unit that has none; a unit under the spike-count limit is few without a decision, and
+        # only noise is said of it. A unit labelled in an earlier pass keeps its label.
+        if (unit['label'] is None or unit['auto_few']) and unit['label'] != label and not (unit['auto_few'] and label != 'noise'):
             decided[unit['unit']] = label
     units_now = [now[tuple(sorted(m for u in key.split('+') for m in members[int(u)]))]['unit'] for key in d['labels']]
     # Units of a group or pair left apart are recorded as kept apart, with the first of their labels or by themselves

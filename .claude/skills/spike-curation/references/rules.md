@@ -46,7 +46,8 @@ amp=median amplitude uV snr pres=presence ratio (share of minutes with spikes) a
 the session / overall median p2p=peak-to-peak uV of the mean waveform on its largest channel, positive/negative =
 polarity there width=trough-to-peak ms decay=Bombcell spatial decay of amplitude with distance (per um; neural units
 decay, roughly 0.01-0.1) spread=extent over which the amplitude stays large (um) depth=um along the probe prop=proposal fail=failed tests (nspk=spike count, pres=presence,
-refr=foreign spikes > 20%) nonsomatic merged_from=original units of an already merged unit.
+refr=foreign spikes > 20%) nonsomatic merged_from=original units of an already merged unit label=the label the unit
+already carries from an earlier pass (it is kept unless the unit is merged; decide only the merge, and give that label).
 
 ## Merges (groups and possible pairs)
 Decide from spike timing, waveform, amplitude and time course together. A wrong merge of two neurons is worse than a

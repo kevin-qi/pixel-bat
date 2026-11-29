@@ -49,7 +49,7 @@ def export(sort, log, out):
     ## Decisions
     logged = read_log(log)
     state = current_state(kilosort.index, not_undone(logged))
-    members, labels, flagged, _, floors = state
+    members, labels, flagged, kept, floors = state
     window = duplicate_window(sort)
 
     ## Proposed merges left as separate units, as the page lists them, from the prepared cache
@@ -57,6 +57,15 @@ def export(sort, log, out):
     pairs = [{'cluster_id_a': a, 'cluster_id_b': b, 'proposed_by': 'tool' if group['kilosort'] == 'not proposed' else 'kilosort',
               'decision': 'kept apart' if group['kept'] else 'undecided', 'flagged_a': a in flagged, 'flagged_b': b in flagged}
              for group in groups for a, b in itertools.combinations(sorted(group['units']), 2)]
+    # Units a curation kept apart that no listed group holds: pairs proposed by the curation itself (a search for
+    # unproposed pairs), kept apart
+    current = {m: unit for unit, parts in members.items() for m in parts}
+    listed = {(pair['cluster_id_a'], pair['cluster_id_b']) for pair in pairs}
+    for apart in kept:
+        for a, b in itertools.combinations(sorted({current[m] for m in apart}), 2):
+            if (a, b) not in listed:
+                listed.add((a, b))
+                pairs.append({'cluster_id_a': a, 'cluster_id_b': b, 'proposed_by': 'curation', 'decision': 'kept apart', 'flagged_a': a in flagged, 'flagged_b': b in flagged})
     pd.DataFrame(pairs, columns=['cluster_id_a', 'cluster_id_b', 'proposed_by', 'decision', 'flagged_a', 'flagged_b']
                  ).to_csv(os.path.join(out, 'candidate_pairs.tsv'), sep='\t', index=False)
 

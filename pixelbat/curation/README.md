@@ -92,7 +92,8 @@ The "Export" button, or `pixelbat-curate export SORT CURATION`. It writes `curat
   row per original cluster; the spikes below an amplitude floor list the cluster they were taken from
 - `candidate_pairs.tsv` (`cluster_id_a`, `cluster_id_b`, `proposed_by`, `decision`, `flagged_a`, `flagged_b`): every
   pair of exported units that was proposed as a merge and is still two units, as the page lists them (every pair of a
-  proposed group). `proposed_by` is `kilosort` (the sorter would have merged them, or weighed it) or `tool` (similar
+  proposed group). `proposed_by` is `kilosort` (the sorter would have merged them, or weighed it), `curation` (a pair the curation
+  itself raised and kept apart, listed by no group) or `tool` (similar
   waveforms, or found by the tool's search); `decision` is `kept apart` or `undecided`; `flagged_*` is the curator's
   flag on each unit. An analysis on pairs of units can check its result against these possible double counts. The
   table needs the sort prepared (`curation/cache`).

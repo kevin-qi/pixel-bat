@@ -13,13 +13,13 @@ repository=$(cd "$here/../../../.." && pwd -P)
 python=$repository/.venv/bin/python
 test -f "$sort/curation/cache/display_density.npy" || { echo "not a prepared sort: $sort"; exit 1; }
 mkdir -p "$out" "$HOME/.pixelbat/agent_home/.pixelbat"
-if ! curl -s -o /dev/null localhost:8796/roots; then
+if ! curl -s -m 5 -o /dev/null localhost:8796/roots; then
     (cd "$repository" && HOME="$HOME/.pixelbat/agent_home" setsid nohup "$python" -m pixelbat.curation.server 8796 > "$out/app.log" 2>&1 < /dev/null &)
     for second in $(seq 60); do
-        if curl -s -o /dev/null localhost:8796/roots; then break; fi
+        if curl -s -m 5 -o /dev/null localhost:8796/roots; then break; fi
         sleep 1
     done
-    curl -s -o /dev/null localhost:8796/roots || { echo "the curation app did not start: see $out/app.log"; exit 1; }
+    curl -s -m 5 -o /dev/null localhost:8796/roots || { echo "the curation app did not start: see $out/app.log"; exit 1; }
 fi
 # The results folder belongs to one sort and curation
 run="$sort $curation"

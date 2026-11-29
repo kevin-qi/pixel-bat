@@ -157,7 +157,8 @@ def unit_line(unit):
             f' width={fmt(u["duration_ms"], 2)}ms decay={fmt(u["exp_decay"], 3)}/um spread={fmt(u["spread"], 0)}um depth={u["depth"]:.0f}um prop={u["proposed"]}'
             + (f' fail={failed}' if failed else '') + (' nonsomatic' if u.get('non_somatic') else '')
             + (f' draws=[{u["draws"]}]' if u['flips'] else '')
-            + (f' merged_from={"+".join(map(str, u["members"]))}' if len(u['members']) > 1 else ''))
+            + (f' merged_from={"+".join(map(str, u["members"]))}' if len(u['members']) > 1 else '')
+            + (f' label={u["label"]}' if u['label'] is not None and not u['auto_few'] else ''))
 
 
 def pair_evidence(a, b, listed):
@@ -213,7 +214,7 @@ def pair_line(p):
 # Open items: merge groups with an unlabelled unit and possible pairs with both unlabelled, neither kept apart
 labelled = {u for u, r in units.items() if r['label'] is not None and not r['auto_few']}
 open_items = [g for g in table['groups'] if not g['kept'] and len(g['units']) > 1
-              and (any(u not in labelled for u in g['units']) if g['section'] == 'groups' else not set(g['units']) & labelled)]
+              and (g['section'] == 'possible' or any(u not in labelled for u in g['units']))]
 items = []
 for k, group in enumerate(open_items):
     key_of = {u: min(units[u]['members']) for u in group['units']}
@@ -237,16 +238,23 @@ together = {frozenset((a, b)) for g in table['groups'] for a in g['units'] for b
 key_of_pair = lambda a, b: sorted([sorted(units[a]['members']), sorted(units[b]['members'])])
 found = sorted((ratio, a, b) for (a, b), (ratio, expected, _) in tests.items() if expected >= 10 and ratio <= 0.15 and not {a, b} & (busy | noise)
                and frozenset((a, b)) not in together and key_of_pair(a, b) not in decided)
-taken = set()
-for ratio, a, b in found:
-    if not {a, b} & taken:
-        taken |= {a, b}
-        footprint_r = tests[(a, b)][2]
-        merged = get('merged', f'&units={a},{b}')
-        listed = {'footprint': footprint_r, 'handoff': float(handoff(units[a]['blocks'], units[b]['blocks'])), 'verdict': 'not tested', 'ratio': None}
-        items.append({'item': f'x{len(taken) // 2 - 1}', 'all_pairs': {'only': listed}, 'section': 'extra', 'units': [a, b], 'proposer': None, 'kilosort': 'not proposed',
-                      'also_similar': [], 'if_merged': {k: merged[k] for k in ['n_spikes', 'rp_contamination', 'rp_seen', 'rp_expected', 'ks_ratio', 'duplicates', 'bombcell']},
-                      'pairs': [pair_evidence(a, b, listed)]})
+tied = {}
+for _, a, b in found:
+    joined = tied.get(a, {a}) | tied.get(b, {b})
+    for unit in joined:
+        tied[unit] = joined
+for number, component in enumerate(sorted({tuple(sorted(units_tied)) for units_tied in tied.values()})):
+    chosen = list(itertools.combinations(component, 2)) if len(component) <= 5 else [tuple(sorted((a, b))) for _, a, b in found if a in component]
+    listed = {}
+    for a, b in chosen:
+        near = np.linalg.norm(channel_xy - units[max((a, b), key=lambda u: units[u]['n_spikes'])]['peak_xy'], axis=1) <= 100
+        listed[(a, b)] = {'footprint': float(np.corrcoef(units[a]['footprint'][near], units[b]['footprint'][near])[0, 1]),
+                          'handoff': float(handoff(units[a]['blocks'], units[b]['blocks'])), 'verdict': 'not tested', 'ratio': None}
+    merged = get('merged', f'&units={",".join(map(str, component))}')
+    items.append({'item': f'x{number}', 'all_pairs': {f'{a}|{b}': p for (a, b), p in listed.items()}, 'section': 'extra', 'units': list(component), 'proposer': None,
+                  'kilosort': 'not proposed', 'also_similar': [],
+                  'if_merged': {k: merged[k] for k in ['n_spikes', 'rp_contamination', 'rp_seen', 'rp_expected', 'ks_ratio', 'duplicates', 'bombcell']},
+                  'pairs': [pair_evidence(a, b, listed[(a, b)]) for a, b in chosen]})
 grouped = {u for item in items for u in item['units']}
 single = sorted(u for u in units if u not in grouped and units[u]['label'] is None)
 for item in items:
