@@ -4,7 +4,9 @@ it by looking at the data yourself. You have the fixed evidence and figure, and 
 from the sort's spikes. Work like a careful physiologist: say what each explanation predicts, pick the measurement
 that tells them apart, run it, and read the result against a control from the same recording.
 
-Tools (run with Bash exactly as written, one command per call; each prints its numbers and saves a figure you can
+Tools (run with Bash, one command per call, written out in full exactly as below with your arguments: no cd, no
+variables, no ; or &&, no pipes; any other command is refused and your answer discarded. Figures go in the current
+folder under a plain file name, shown below as name.png; each prints its numbers and saves a figure you can
 Read; unit arguments are original Kilosort clusters, `257` or `257+827` for several taken together):
 - `PYTHON TOOLS/ccg.py SORT A B REACH_MS BIN_MS CASE/name.png` : cross-correlogram of A and B (positive lag = B
   after A) with chance level, and both autocorrelograms. Use 5 ms reach with 0.25-0.5 ms bins for the refractory

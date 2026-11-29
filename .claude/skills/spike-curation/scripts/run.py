@@ -70,8 +70,9 @@ def ask(prompt, model, call, tools, system, place):
         except subprocess.TimeoutExpired:
             answer = {'is_error': True, 'result': 'no answer within 2 hours'}
         answer = {'modelUsage': {}, 'result': '', **answer}
+        # An answer given after a tool call was refused does not rest on the analysis it claims: it is asked again
         if answer.get('permission_denials'):
-            raise RuntimeError(f'{call}: a tool call was denied, so the agent could not do what it was asked: {answer["permission_denials"]}')
+            raise Denied('; '.join(denial['tool_input'].get('command', str(denial['tool_input']))[:200] for denial in answer['permission_denials']))
         rows = [{'call': call, 'model': used, 'input': u['inputTokens'], 'cache_write': u['cacheCreationInputTokens'],
                  'cache_read': u['cacheReadInputTokens'], 'output': u['outputTokens'], 'seconds': time.time() - started,
                  'time': time.strftime('%Y-%m-%dT%H:%M:%S')} for used, u in answer['modelUsage'].items()]
@@ -83,6 +84,10 @@ def ask(prompt, model, call, tools, system, place):
         print(f'{call}: call failed (attempt {attempt + 1}): {answer["result"][:300]}', flush=True)
         time.sleep(60)
     raise RuntimeError(f'{call}: three calls failed')
+
+
+class Denied(Exception):
+    """A tool call of an agent was refused; the commands it tried."""
 
 
 def decisions(reply, expected):
@@ -120,7 +125,14 @@ def decide(instructions, texts, expected, model, folder, call, tools, system, pl
     wrong = ''
     split_before = len(expected) > 1 and any(os.path.exists(f'{folder}/replies/{call}{side}.txt') for side in 'ab')
     for attempt in range(0 if split_before else 3):
-        reply = ask(prompt + wrong, model, f'{call}_try{attempt}' if attempt else call, tools, system, place)
+        try:
+            reply = ask(prompt + wrong, model, f'{call}_try{attempt}' if attempt else call, tools, system, place)
+        except Denied as denied:
+            print(f'{call}: a tool call was refused (attempt {attempt + 1}): {denied}', flush=True)
+            wrong = (f'\nIn your previous attempt this command was refused, so your answer was discarded: {denied}\nA tool command must be one command, '
+                     f'written out in full exactly as in the tool list (the full python path, the full tool path, then its arguments): no cd, no variables, '
+                     f'no ; or &&, no pipes. Figures go in the current folder under a plain file name.\n')
+            continue
         try:
             decided = decisions(reply, expected)
         except (ValueError, KeyError, IndexError, TypeError, AttributeError, json.JSONDecodeError) as error:
@@ -131,7 +143,7 @@ def decide(instructions, texts, expected, model, folder, call, tools, system, pl
         open(saved, 'w').write(reply)
         return decided
     if len(expected) == 1:
-        raise RuntimeError(f'{call}: three invalid replies for one item')
+        raise RuntimeError(f'{call}: three replies for one item that could not be used')
     names = list(expected)
     halves = [names[:len(names) // 2], names[len(names) // 2:]]
     return {item: d for side, half in zip('ab', halves)
