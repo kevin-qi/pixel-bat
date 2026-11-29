@@ -91,6 +91,7 @@ counts well, and it also merges some pairs the data cannot decide. Tell the user
 ## What it does not do
 
 - It does not split a unit that holds two neurons; such a unit is labelled mua with "mixture" in its reason.
-- It does not remove duplicate spikes on a merge; these sorts keep both copies of a spike two templates detected.
+- It does not remove duplicate spikes: a merge keeps every spike, including both copies of one that two templates
+  detected. That is by design (dropping spikes cannot be undone); an analysis deduplicates where it needs to.
 - It does not see or use position data, and must not be given any.
 - It does not sign a curation off for a dataset; a person decides which curation an experiment uses.
