@@ -20,8 +20,8 @@ the same format a person makes in the curation app, so it is reviewed, amended a
    sees the same figure and numbers without what the sorter or any tool proposed, units in another order. Groups of
    two or more substantial units (1000 spikes) always get a second blinded reviewer; other items get one when the
    first two differ or are unsure. A majority with mean confidence of 0.7 stands.
-4. **Unsettled items.** Groups of substantial units go to an **investigator** (Fable) that runs its own analyses with
-   the tools in `scripts/tools/` and writes a case report; everything else goes to one adjudicator (Fable).
+4. **Unsettled items.** Groups of substantial units go to an **investigator** (Opus; Fable when the user has Fable usage) that runs its own analyses with
+   the tools in `scripts/tools/` and writes a case report; everything else goes to one adjudicator (same model as the investigator).
 5. **Apply and repeat.** Decisions are posted to the app as the page posts them, each with its votes, confidence and
    reason, so any later round can find and revisit exactly the cases it wants; later passes label merged units and
    search them for further unproposed pairs.
