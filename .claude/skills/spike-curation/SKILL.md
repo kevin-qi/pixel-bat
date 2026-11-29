@@ -46,7 +46,8 @@ A sort must be prepared first (`pixelbat-curate prepare SORT`; `curation/cache` 
 - `OUT`: a results folder for this sort (replies, tokens, case reports). Ask the user where results go if the
   project does not say; in TwinBat it is `/mnt/pool2/scratch/KevinQi/TwinBat/llm_curation_v2/<session>_probe<N>`.
 - `CAP`: weighted tokens in millions beyond which no new pass starts (weighted = input + 1.25 cache writes + 0.1
-  cache reads + 5 output). A 40 min, 1300-unit sort took 6.6M with three reviewers on everything; allow 10.
+  cache reads + 5 output). A 42 min, 1300-unit sort took 9.9M (6.7M in the first pass); allow 15, more for a long
+  session: the cap only stops a new pass from starting.
 
 It runs for roughly an hour per sort, so start it in the background and wait for it to finish; it prints one line
 per stage. A stopped run resumes when started again with the same arguments: saved replies are reused. Sorts are
@@ -78,6 +79,14 @@ When the user asks whether specific units are one neuron, or whether a unit is a
 
 Follow `references/hard_cases.md` for which to run, always with a control from the same recording, and answer with
 the numbers.
+
+## What is known about its quality
+
+One session has been judged (14446_260707, Kilosort 2.5, 2026-11-28), against an earlier three-reviewer run of the
+same sort, by two independent referees working from the spike data. Where the two runs differed, this design's merges
+of substantial units were right in 12 cases, wrong in none and undeterminable in 5; among small pieces it was right in
+13 (5 of them the same spikes detected by two templates), wrong in 3 and undeterminable in 12. So it removes double
+counts well, and it also merges some pairs the data cannot decide. Tell the user both when reporting a run.
 
 ## What it does not do
 
