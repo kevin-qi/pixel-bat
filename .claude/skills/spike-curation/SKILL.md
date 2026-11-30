@@ -19,16 +19,19 @@ the same format a person makes in the curation app, so it is reviewed, amended a
 3. **Three reviewers** (Opus). Every item is read by a reviewer with the full evidence and by a blinded second, who
    sees the same figure and numbers without what the sorter or any tool proposed, units in another order. Groups of
    two or more substantial units (1000 spikes) always get a second blinded reviewer; other items get one when the
-   first two differ or are unsure. A majority with mean confidence of 0.7 stands.
+   first two differ or are unsure. A majority stands when at least two of it are unsure of none of its decisions.
 4. **Unsettled items.** Groups of substantial units go to an **investigator** (Opus; Fable when the user has Fable usage) that runs its own analyses with
    the tools in `scripts/tools/` and writes a case report; everything else goes to one adjudicator (same model as the investigator).
-5. **Apply and repeat.** Decisions are posted to the app as the page posts them, each with its votes, confidence and
-   reason, so any later round can find and revisit exactly the cases it wants; later passes label merged units and
-   search them for further unproposed pairs.
-6. **Scan.** After at most 8 passes the curation is checked without agents: no unit unlabelled and no group or
-   unproposed pair open, else the run fails; possible pairs the app proposed only after the last pass stay two units
-   and are listed as undecided; good neighbours that still share an empty correlogram centre and good units over the foreign-spike limit
-   are listed in `OUT/summary.json` for a person or a later round.
+5. **Apply and repeat.** Every merge, label and keep-apart is posted to the app as the page posts them, with its
+   confidence (sure, likely, unsure: the least sure of the agents that made it), tags, votes and reason, by the
+   convention of `pixelbat/curation/AGENTS.md`; a part some reviewer decided otherwise is also tagged
+   `reviewers split`, and every set of units left apart is a keep-apart tagged `possible oversplit`. Later passes
+   label merged units and search them for further unproposed pairs.
+6. **Scan.** After at most 8 passes the curation is checked without agents: neighbouring units (peaks within 60 um)
+   with an empty correlogram centre between them that no decision keeps apart, and possible pairs the app proposed
+   only after the last pass, are kept apart as `possible oversplit` (unsure); good units over the foreign-spike limit
+   are labelled good again as unsure, tagged `over foreign limit`. A unit left unlabelled or a proposed group
+   left open fails the run. Everything is also listed in `OUT/summary.json`.
 
 The rules the agents follow are `references/rules.md`; the playbook for hard cases is `references/hard_cases.md`.
 Read both before changing either, or before judging a case yourself.
@@ -58,8 +61,9 @@ to the user, and get their go for the rest.
 
 When a run ends, tell the user in plain words: units before and after, how many merged, the labels, how many items
 went to the fragment rule, the majority and the investigator, the weighted tokens, and where to look:
-- in the curation app, open the sort and pick the new curation; the filter "not settled by reviewers at once" lists the
-  decisions worth a person's eye, and each unit shows the agents' reason;
+- in the curation app, make a copy of the new curation and open it: it opens on "to review", every decision that is
+  not sure (`e` next, `c` confirms as it is, a label or merge replaces it); "show" also lists one confidence or one
+  tag (`possible oversplit`, `reviewers split`, the rule tags of `references/rules.md`);
 - the case reports of the hard cases: `OUT/pass*/cases/<item>/report.md`, with their figures.
 
 Against a manual curation of the same sort: `python scripts/compare.py SORT MANUAL_CURATION CURATION OUT` writes

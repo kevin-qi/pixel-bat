@@ -26,13 +26,15 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import pandas as pd
 
+from posting import post
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REFERENCES = os.path.join(os.path.dirname(HERE), 'references')
 TOOLS = os.path.join(HERE, 'tools')
 SERVER = 'http://localhost:8796'
 REVIEWER, INVESTIGATOR = 'claude-opus-5-5', 'claude-opus-5-5'  # investigator and adjudicator on Opus while Fable usage is used up (Kevin, 2026-11-28)
 LABELS = {'good', 'mua', 'noise', 'unstable', 'few'}
-CONFIDENT = 0.7          # mean confidence of an agreeing majority
+LEVELS = ['unsure', 'likely', 'sure']  # confidence of a decision, least sure first (pixelbat/curation/AGENTS.md)
 SUBSTANTIAL = 1000       # spikes of a substantial unit
 GROUPS_PER_CALL = 4
 UNITS_PER_CALL = 16
@@ -90,18 +92,23 @@ class Denied(Exception):
     """A tool call of an agent was refused; the commands it tried."""
 
 
+def canonical(key):
+    """A decision's key: 'grouping', or a resulting unit as its ids in order joined by '+'."""
+    return key if key == 'grouping' else '+'.join(map(str, sorted(map(int, key.split('+')))))
+
+
 def decisions(reply, expected):
     """Decisions of a reply by item, merged units named in one way; ValueError unless it covers exactly the expected
-    items, each unit once."""
+    items, each unit once, with a confidence level and tags for every decision."""
     decided = {}
     for line in reply.splitlines():
         if line.strip().startswith('{"item"'):
             d = json.loads(line)
             merge = [sorted(map(int, m)) for m in d['merge']]
-            labels = {'+'.join(map(str, sorted(map(int, key.split('+'))))): label for key, label in d['labels'].items()}
-            if not 0 <= float(d['confidence']) <= 1:
-                raise ValueError(f'{d["item"]}: confidence {d["confidence"]} is not between 0 and 1')
-            decided[d['item']] = {'merge': sorted(merge), 'labels': dict(sorted(labels.items())), 'confidence': float(d['confidence']), 'why': str(d['why'])}
+            labels = {canonical(key): label for key, label in d['labels'].items()}
+            confidence = {canonical(key): level for key, level in d['confidence'].items()}
+            tags = {canonical(key): sorted(map(str, names)) for key, names in d['tags'].items()}
+            decided[d['item']] = {'merge': sorted(merge), 'labels': dict(sorted(labels.items())), 'confidence': confidence, 'tags': tags, 'why': str(d['why'])}
     if sorted(decided) != sorted(expected):
         raise ValueError(f'reply covers {sorted(decided)}, not {sorted(expected)}')
     for item, d in decided.items():
@@ -109,7 +116,20 @@ def decisions(reply, expected):
         merged_keys = sorted(key for key in d['labels'] if '+' in key)
         if named != sorted(expected[item]) or not set(d['labels'].values()) <= LABELS or merged_keys != sorted('+'.join(map(str, m)) for m in d['merge']):
             raise ValueError(f'{item}: units, merged sets or labels do not match')
+        keys = sorted([*d['labels'], *(['grouping'] if len(expected[item]) > 1 else [])])
+        if sorted(d['confidence']) != keys or sorted(d['tags']) != keys or not set(d['confidence'].values()) <= set(LEVELS):
+            raise ValueError(f'{item}: "confidence" and "tags" need exactly the keys {keys}, each confidence one of {LEVELS}')
     return decided
+
+
+def made(review, key, decision):
+    """Whether a review made one decision of another: its grouping, or one resulting unit with its label."""
+    return review['merge'] == decision['merge'] if key == 'grouping' else review['labels'].get(key) == decision['labels'][key]
+
+
+def split(decision, votes):
+    """A decision's tags, with 'reviewers split' on each part some reviewer decided otherwise."""
+    return {key: names + ['reviewers split'] if not all(made(v, key, decision) for v in votes.values()) else names for key, names in decision['tags'].items()}
 
 
 def decide(instructions, texts, expected, model, folder, call, tools, system, place):
@@ -240,10 +260,14 @@ def decide_pass(folder, evidence, units):
                     reviews[item][kind] = d
 
     def majority(item):
-        """The decision most of an item's reviewers made, how many made it and their mean confidence."""
+        """The decision most of an item's reviewers made, with each part as sure as its least sure maker and their
+        tags joined; how many made it, and how many of those were unsure of none of its parts (it stands when two were)."""
         winner, count = collections.Counter(partition(d) for d in reviews[item].values()).most_common(1)[0]
         agreeing = [d for d in reviews[item].values() if partition(d) == winner]
-        return agreeing[0], count, sum(d['confidence'] for d in agreeing) / count
+        confidence = {key: min((d['confidence'][key] for d in agreeing), key=LEVELS.index) for key in agreeing[0]['confidence']}
+        tags = {key: sorted({name for d in agreeing for name in d['tags'][key]}) for key in agreeing[0]['tags']}
+        confident = sum('unsure' not in d['confidence'].values() for d in agreeing)
+        return {**agreeing[0], 'confidence': confidence, 'tags': tags}, count, confident
 
     def batches(kind, chosen, tag):
         """Calls of one reviewer kind: groups and pairs four to a call, single units sixteen."""
@@ -253,17 +277,18 @@ def decide_pass(folder, evidence, units):
     ## First round: the reviewer and the blinded second on everything; the second blinded reviewer on groups of substantial units
     review(batches('reviewer', names, 'first') + batches('blind', names, 'first') + batches('blind2', substantial, 'first'))
     ## Second round: the second blinded reviewer where the two differ or are unsure together
-    again = [name for name in names if name not in substantial and (majority(name)[1] < 2 or majority(name)[2] < CONFIDENT)]
+    again = [name for name in names if name not in substantial and majority(name)[2] < 2]
     review(batches('blind2', again, 'second'))
     json.dump(reviews, open(f'{folder}/reviews.json', 'w'), indent=0)
 
-    ## A confident majority stands; unsettled groups of substantial units go to the investigator, the rest to the adjudicator
+    ## A majority of which at least two are unsure of nothing stands; unsettled groups of substantial units go to the
+    ## investigator, the rest to the adjudicator
+    votes = lambda item: {kind: {key: d[key] for key in ['merge', 'labels', 'confidence', 'tags']} for kind, d in reviews[item].items()}
     final, deep, light = {}, [], []
     for item in names:
-        decision, count, confidence = majority(item)
-        if count >= 2 and confidence >= CONFIDENT:
-            final[item] = {**decision, 'confidence': round(confidence, 2), 'by': f'{count} of {len(reviews[item])} reviewers',
-                           'votes': {kind: {'merge': d['merge'], 'labels': d['labels'], 'confidence': d['confidence']} for kind, d in reviews[item].items()}}
+        decision, count, confident = majority(item)
+        if confident >= 2:
+            final[item] = {**decision, 'tags': split(decision, reviews[item]), 'by': f'{count} of {len(reviews[item])} reviewers', 'votes': votes(item)}
         else:
             (deep if item in substantial else light).append(item)
     opinions = {item: ''.join(f'REVIEWER {kind}: {json.dumps({"item": item, **d})}\n' for kind, d in reviews[item].items()) for item in deep + light}
@@ -290,7 +315,7 @@ def decide_pass(folder, evidence, units):
         for decided in pool.map(adjudicate, enumerate(batched(light, GROUPS_PER_CALL))):
             unsettled.update(decided)
     for item, d in unsettled.items():
-        final[item] = {**d, 'votes': {kind: {'merge': v['merge'], 'labels': v['labels'], 'confidence': v['confidence']} for kind, v in reviews[item].items()}}
+        final[item] = {**d, 'tags': split(d, reviews[item]), 'votes': votes(item)}
     missing = sorted(set(expected) - set(final))
     if missing:
         raise RuntimeError(f'{folder}: items without a decision: {missing}')
@@ -313,22 +338,33 @@ for pass_number in range(PASSES):
         shutil.rmtree(folder)
         break
 
-## Scan of the finished curation: nothing unlabelled or open; good neighbours sharing a refractory gap; good units over the limit
+## Scan of the finished curation: nothing unlabelled or open; neighbours sharing a refractory gap and the pairs the app
+## proposed after the last pass kept apart as possible oversplits; good units over the limit labelled again as doubtful
 shutil.rmtree(f'{out}/scan', ignore_errors=True)
 subprocess.run([sys.executable, f'{HERE}/evidence.py', sort, curation, f'{out}/scan'], check=True)
 scan = json.load(open(f'{out}/scan/evidence.json'))
 table = json.load(urllib.request.urlopen(f'{SERVER}/table?sort={asked}', timeout=3600))
+for p in scan['oversplit']:
+    why = (f'found by the final scan: correlogram centre/flank {p["centre_over_flank"]:.2f} with {p["centre_expected"]:.0f} centre pairs expected, '
+           f'footprint r {p["footprint_r"]:.2f}; no decision kept the two apart')
+    table = post(sort, curation, {'kind': 'keep', 'units': [p['a'], p['b']], 'confidence': 'unsure', 'tags': ['possible oversplit'], 'why': why, 'by': 'scan'}, table['version'])
+# The app proposes a unit's next possible partner only once its best one is decided, so a few such pairs can remain
+# after the last pass
+scanned = {frozenset((p['a'], p['b'])) for p in scan['oversplit']}
+undecided = [item['units'] for item in scan['items'] if item['section'] == 'possible' and frozenset(item['units']) not in scanned]
+for units in undecided:
+    why = 'proposed by the curation app after the last pass of the agents; no agent read it'
+    table = post(sort, curation, {'kind': 'keep', 'units': units, 'confidence': 'unsure', 'tags': ['possible oversplit'], 'why': why, 'by': 'scan'}, table['version'])
+for u in scan['over_limit']:
+    why = f'labelled good with {100 * u["foreign"]:.0f}% foreign spikes from {u["pairs_expected"]:.0f} pairs expected, over the 20% limit'
+    table = post(sort, curation, {'kind': 'label', 'labels': {str(u['unit']): 'good'}, 'confidence': 'unsure', 'tags': ['over foreign limit'], 'why': why, 'by': 'scan'}, table['version'])
 labels = pd.Series([u['label'] for u in table['units']]).value_counts(dropna=False).to_dict()
 summary = {'units': len(table['units']), 'merged': sum(len(u['members']) > 1 for u in table['units']), 'labels': labels, 'weighted_tokens': weighted_tokens(),
-           'double_counts': scan['double_counts'], 'over_limit': scan['over_limit'], 'unlabelled': scan['unlabelled'],
-           'undecided_possible_pairs': [item['units'] for item in scan['items'] if item['section'] == 'possible']}
+           'oversplit': scan['oversplit'], 'over_limit': scan['over_limit'], 'unlabelled': scan['unlabelled'], 'undecided_possible_pairs': undecided}
 json.dump(summary, open(f'{out}/summary.json', 'w'), indent=1)
 print(f'{out}: {summary["units"]} units, {summary["merged"]} merged, labels {labels}; {weighted_tokens() / 1e6:.2f}M weighted tokens', flush=True)
-print(f'scan: {len(scan["double_counts"])} pairs of good neighbours sharing a refractory gap: {[(p["a"], p["b"]) for p in scan["double_counts"]]}; '
-      f'{len(scan["over_limit"])} good units over the foreign-spike limit: {[u["unit"] for u in scan["over_limit"]]}', flush=True)
-# The app proposes a unit's next possible partner only once its best one is decided, so a few such pairs can remain
-# after the last pass: they stay two units and are exported as undecided candidate pairs
-print(f'{len(summary["undecided_possible_pairs"])} possible pairs proposed after the last pass are left undecided: {summary["undecided_possible_pairs"]}', flush=True)
-still_open = [item['item'] for item in scan['items'] if item['section'] != 'possible']
+print(f'scan: {len(scan["oversplit"])} neighbour pairs sharing a refractory gap and {len(undecided)} pairs proposed after the last pass kept apart as possible '
+      f'oversplits; {len(scan["over_limit"])} good units over the foreign-spike limit marked unsure: {[u["unit"] for u in scan["over_limit"]]}', flush=True)
+still_open = [item['item'] for item in scan['items'] if item['section'] == 'groups']
 if scan['unlabelled'] or still_open:
-    raise RuntimeError(f'the curation is not finished: {len(scan["unlabelled"])} units unlabelled, {len(still_open)} groups or unproposed pairs open')
+    raise RuntimeError(f'the curation is not finished: {len(scan["unlabelled"])} units unlabelled, {len(still_open)} proposed groups open')

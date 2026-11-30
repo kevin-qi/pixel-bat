@@ -7,6 +7,7 @@ from kilosort.postprocessing import remove_duplicates
 
 KINDS = ['merge', 'unmerge', 'label', 'flag', 'keep', 'floor', 'undo']
 LABELS = ['good', 'mua', 'noise', 'unstable', 'few', None]
+CONFIDENCE = ['sure', 'likely', 'unsure']  # of a decision a program logs with its reason (AGENTS.md)
 
 
 def read_log(log):

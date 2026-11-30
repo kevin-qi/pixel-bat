@@ -20,7 +20,7 @@ import pandas as pd
 
 from pixelbat.curation.labels import HANDOFF
 from pixelbat.curation.opened import footprint, load, mean_template, merged_unit, merged_waveform, missing_none, near_channels, neighbour_evidence, new_id, partners, progress, rate_maps, recorded, refractory_measures, refractory_pairs, save_caches, spikes_key, unit_table
-from pixelbat.curation.state import KINDS, current_state, not_undone, read_log
+from pixelbat.curation.state import CONFIDENCE, KINDS, current_state, not_undone, read_log
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KNOWN = os.path.expanduser('~/.pixelbat/sorts.json')  # sorts opened on this machine: when each was opened last
@@ -162,14 +162,21 @@ class Handler(BaseHTTPRequestHandler):
         records, groups = unit_table(data, current_state(data['units'].index, not_undone(logged)))
         # Merges this tool made when the session first opened
         automatic = {e['id'] for e in not_undone(logged) if e['kind'] == 'merge' and e['user'].endswith(f'(<{data["few"]} spikes)')}
-        # The reason logged with the latest decision on each unit, when it has one (decisions made by a program)
+        # Decisions a program logged with its confidence on each unit since anyone last decided on it without one
         notes = {}
         for event in not_undone(logged):
-            for unit in [event['id']] if event['kind'] == 'merge' else [int(unit) for unit in event.get('labels', {})]:
-                notes[unit] = {key: event[key] for key in ['user', 'why', 'confidence', 'by']} if 'why' in event else None
+            named = []
+            if event['kind'] == 'merge':
+                named = [event['id']]
+            if event['kind'] == 'label':
+                named = [int(u) for u in event['labels']] + event.get('keep', [])
+            if event['kind'] == 'keep':
+                named = event['units']
+            for unit in named:
+                notes[unit] = notes.get(unit, []) + [{key: event[key] for key in ['kind', 'user', 'by', 'confidence', 'tags', 'why', 'units', 'keep'] if key in event}] if 'confidence' in event else []
         for record in records:
             record['auto_merge'] = record['unit'] in automatic
-            record['note'] = notes.get(record['unit'])
+            record['notes'] = notes.get(record['unit'], [])
         return {'units': records, 'groups': groups, 'n_events': len(not_undone(logged)), 'version': len(logged)}
 
     def get(self):
@@ -343,6 +350,9 @@ class Handler(BaseHTTPRequestHandler):
             undone = not_undone(logged)[-1:] if event['kind'] == 'undo' else []
             try:
                 assert event['kind'] in KINDS and (event['kind'] != 'undo' or undone)
+                # A program's decision carries all of its review fields, its confidence one of the levels
+                if 'confidence' in event:
+                    assert event['confidence'] in CONFIDENCE and isinstance(event['tags'], list) and event['by'] and event['why']
                 table = self.table(data, logged + [event])
             except (KeyError, ValueError, AssertionError, IndexError) as error:
                 return self.send_json({'error': f'decision refused: {error!r}', 'table': self.table(data, logged)}, 409)

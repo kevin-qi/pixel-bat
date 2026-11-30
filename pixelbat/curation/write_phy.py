@@ -54,20 +54,14 @@ def export(sort, log, out):
 
     ## Proposed merges left as separate units, as the page lists them, from the prepared cache
     _, groups = unit_table(build(sort), state)
-    pairs = [{'cluster_id_a': a, 'cluster_id_b': b, 'proposed_by': 'tool' if group['kilosort'] == 'not proposed' else 'kilosort',
+    # Units a curation kept apart that no proposal holds are listed as proposed by the curation itself
+    pairs = [{'cluster_id_a': a, 'cluster_id_b': b,
+              'proposed_by': 'curation' if group['section'] == 'possible' and not group['found'] else 'tool' if group['kilosort'] == 'not proposed' else 'kilosort',
               'decision': 'kept apart' if group['kept'] else 'undecided', 'flagged_a': a in flagged, 'flagged_b': b in flagged}
              for group in groups for a, b in itertools.combinations(sorted(group['units']), 2)]
-    # Units a curation kept apart that no listed group holds: pairs proposed by the curation itself (a search for
-    # unproposed pairs), kept apart
-    current = {m: unit for unit, parts in members.items() for m in parts}
-    listed = {(pair['cluster_id_a'], pair['cluster_id_b']) for pair in pairs}
-    for apart in kept:
-        for a, b in itertools.combinations(sorted({current[m] for m in apart}), 2):
-            if (a, b) not in listed:
-                listed.add((a, b))
-                pairs.append({'cluster_id_a': a, 'cluster_id_b': b, 'proposed_by': 'curation', 'decision': 'kept apart', 'flagged_a': a in flagged, 'flagged_b': b in flagged})
-    pd.DataFrame(pairs, columns=['cluster_id_a', 'cluster_id_b', 'proposed_by', 'decision', 'flagged_a', 'flagged_b']
-                 ).to_csv(os.path.join(out, 'candidate_pairs.tsv'), sep='\t', index=False)
+    # A pair in several listed groups keeps its first listing
+    candidates = pd.DataFrame(pairs, columns=['cluster_id_a', 'cluster_id_b', 'proposed_by', 'decision', 'flagged_a', 'flagged_b'])
+    candidates.drop_duplicates(['cluster_id_a', 'cluster_id_b']).to_csv(os.path.join(out, 'candidate_pairs.tsv'), sep='\t', index=False)
 
     ## Amplitude floors: the spikes of a unit below its floor become a unit of their own, labelled noise
     original = {}

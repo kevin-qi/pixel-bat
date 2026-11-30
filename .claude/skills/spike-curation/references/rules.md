@@ -99,9 +99,25 @@ A line FIGURE in an item's text says which of its units and pairs the figure doe
 
 ## Reply format
 One JSON object per line per item, each line starting with {"item" (no code fences):
-- group or pair: {"item": "g3", "merge": [[8, 724, 725]], "labels": {"8+724+725": "good", "9": "mua"}, "confidence": 0.9, "why": "<= 25 words"}
+- group or pair: {"item": "g3", "merge": [[8, 724, 725]], "labels": {"8+724+725": "good", "9": "mua"},
+  "confidence": {"grouping": "sure", "8+724+725": "likely", "9": "sure"}, "tags": {"grouping": [], "8+724+725": ["presence"], "9": []}, "why": "<= 25 words"}
   "merge" lists the sets to merge ([] for none). "labels" has a key for every resulting unit: a merged set as its ids
   joined by '+', every unmerged unit by its id; every unit of the item exactly once (a unit under 500 spikes left
   unmerged is labelled few).
-- single unit: {"item": "u17", "merge": [], "labels": {"17": "good"}, "confidence": 0.8, "why": "<= 15 words"}
-"confidence" (0-1) is how sure you are of the whole decision for that item; under 0.7 means truly ambiguous.
+- single unit: {"item": "u17", "merge": [], "labels": {"17": "good"}, "confidence": {"17": "sure"}, "tags": {"17": []}, "why": "<= 15 words"}
+"confidence" and "tags" have a key for every key of "labels" (that unit's label) and, for a group or pair, "grouping"
+(which units are merged and which kept apart). Confidence of each decision:
+- sure: the evidence decides it; a careful person would decide the same without looking further.
+- likely: the best reading of the evidence, which leaves real room for the other answer.
+- unsure: the evidence does not decide it (truly ambiguous); you chose the safe default (keep apart, the permissive label).
+Tags name what a person checking the decision should look at; give every one that applies, [] when none:
+- timing untestable (grouping): decided without coincidence evidence (notch '-', or under ~1 centre pair expected).
+- partial notch (grouping): a centre/flank between 0.2 and 0.5 between units of the item.
+- small piece (grouping): a piece of at most ~10% of a larger unit's spikes, merged or left apart.
+- drift chain (grouping): merged by footprint and turn-taking, without timing evidence.
+- duplicate spikes (grouping): merged as the same spikes detected by two templates.
+- mixture (label): mua because the unit holds two neurons.
+- presence (label): the label rests on the presence ratio.
+- amplitude stability (label): the label rests on the amplitude over the session.
+- few pairs (label): the label rests on a foreign-spike estimate from under ~10 pairs expected.
+- shape test overruled (label): a failed Bombcell shape test was overruled.

@@ -11,7 +11,7 @@ from pixelbat.sorting.recording import peak_signs, write_recording
 def main():
     parser = argparse.ArgumentParser(prog='pixelbat-curate', description='Curate Kilosort sorts in a browser. Without a command: '
                                      'start the app and open sort folders in the page.')
-    parser.add_argument('--port', type=int, default=8780, help='port of the app (default 8780)')
+    parser.add_argument('--port', type=int, default=9999, help='port of the app (default 9999)')
     commands = parser.add_subparsers(dest='command')
     prepare = commands.add_parser('prepare', help='prepare sort folders for curation (once per sort; prepared ones are skipped)')
     prepare.add_argument('sorts', nargs='+', help='Kilosort output folders')

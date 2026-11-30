@@ -72,7 +72,15 @@
   #curationList .entry { flex-direction: column; align-items: stretch; gap: 1px; } #curationList .entry > span:first-child { font-family: ui-monospace, monospace; font-size: 13px; } #curationList .entry .dim { white-space: normal; }
   #sortName { font-weight: 600; font-size: 15px; margin: 6px 8px 0; overflow-wrap: anywhere; } #folderNote { margin: 4px 8px; color: var(--fg2); } #folderNote code { user-select: all; background: var(--bg); padding: 2px 6px; border-radius: 4px; }
   #newCuration { display: none; gap: 6px; padding: 8px 4px 2px; margin-top: auto; } #newName { flex: 1 1 auto; min-width: 0; font-family: ui-monospace, monospace; font-size: 13px; }
-  #note { padding: 2px 12px; font-size: 13px; min-height: 16px; border-bottom: 1px solid var(--line); } #note div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #agent { padding: 4px 10px 6px; font-size: 13px; border-top: 1px solid var(--line); display: none; }
+  #agent div { display: flex; align-items: baseline; gap: 6px; min-width: 0; line-height: 22px; }
+  #agent .conf { flex: 0 0 auto; min-width: 46px; text-align: center; font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 999px;
+                 line-height: 18px; background: var(--key); color: var(--fg2); }
+  #agent .conf.likely { box-shadow: inset 0 0 0 1.5px #e8590c; color: #e8590c; background: none; }
+  #agent .conf.unsure { background: #e8590c; color: #fff; }
+  #agent .what { flex: 0 0 auto; font-weight: 600; } #agent .tag { flex: 0 0 auto; font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--key); color: var(--fg2); line-height: 18px; }
+  #agent .why { flex: 1 1 auto; min-width: 0; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #confirm { border-color: #e8590c; color: #e8590c; font-weight: 600; }
   #loading { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); width: min(620px, 80vw); background: var(--bg); border: 1px solid var(--line);
              padding: 14px 28px 20px; box-shadow: 0 4px 30px #0007; display: none; font-size: 15px; z-index: 7; }
   #loading h3 { margin: 4px 0 12px; overflow-wrap: anywhere; } #loading .step { margin: 7px 0 3px; opacity: 0.55; } #loading .step.now { opacity: 1; font-weight: 600; }
@@ -93,7 +101,7 @@
   <input id="goto" type="text" placeholder="unit… /" size="5" title="Type a unit number and press Enter; Shift+Enter adds it to the selection">
   <span id="outcome"></span><span id="left"></span>
   <label style="margin-right: auto" title="Show only what was still to decide when ticked; what you decide afterwards stays in view until you tick it again (h)"><input type="checkbox" id="remaining"> TODO only</label>
-  <select id="show" title="Which units and groups are listed"><option value="all">show all</option><option value="unsure">not settled by reviewers at once</option><option value="differs">differs from the comparison</option></select>
+  <select id="show" title="Which units and groups are listed"><option value="all">show all</option></select>
   <select id="compare" title="Another curation of this sort, whose labels are shown beside this one's"></select>
   <button id="export" title="Export the curated sort as a Phy folder">Export</button><button id="helpButton" title="Keys and words (?)">?</button>
   <details id="menu"><summary title="View settings">⋯</summary><div>
@@ -102,7 +110,6 @@
     <select id="zoom" title="Size of everything"><option value="1">100%</option><option value="1.15">115%</option><option value="1.3">130%</option></select>
   </div></details>
 </div>
-<div id="note"></div>
 <div id="main"><div id="listBox"><canvas id="columns"></canvas><div id="list"><div id="spacer"></div><div id="hover"></div></div></div>
   <div id="panel">
     <div class="bar">
@@ -112,8 +119,10 @@
       <button data-key="n" class="label" data-label="noise" title="Label noise (n)">noise<span class="k"> n</span></button>
       <button data-key="u" class="label" data-label="unstable" title="Label unstable (u)">unstable<span class="k"> u</span></button>
       <button data-key="f" class="label" data-label="few" title="Label few spikes (f)">few<span class="k"> f</span></button>
+      <button id="confirm" data-key="c" title="Confirm the agents' decisions on the selected units as they are (c)">✓ confirm<span class="k"> c</span></button>
       <span class="fill"></span><button data-key="z" title="Undo the last decision (z)">Undo<span class="k"> z</span></button>
     </div>
+    <div id="agent"></div>
     <div id="compareBox"><div id="sections"></div></div>
     <div id="status"></div>
   </div></div>
@@ -167,6 +176,7 @@
     <table><tr><th colspan="2">Decide (on the selection, which stays)</th></tr>
       <tr><td><kbd>g</kbd> <kbd>m</kbd> <kbd>n</kbd> <kbd>u</kbd> <kbd>f</kbd></td><td>good, mua, noise, unstable, few spikes</td></tr>
       <tr><td><kbd>⌫</kbd></td><td>remove the label</td></tr>
+      <tr><td><kbd>c</kbd></td><td>confirm the agents' decisions on the selected units as they are</td></tr>
       <tr><td>shift+<kbd>M</kbd></td><td>merge the selected units</td></tr>
       <tr><td>shift+<kbd>U</kbd>, Unmerge</td><td>split a merged unit again</td></tr>
       <tr><td><kbd>a</kbd></td><td>accept the tiles on screen as proposed</td></tr>
@@ -201,7 +211,13 @@
     <dt>foreign spikes</dt><dd>the foreign % of each unit and of the merge, against the 20% line, with the pairs seen and
       expected 0.25–1.25 ms apart.</dd>
     <dt>possible merges</dt><dd>pairs no one proposed: waveforms alike across channels (r ≥ 0.85) and an empty centre or
-      turn-taking. A pair kept apart stays in place, folded to its header.</dd>
+      turn-taking; also units a curator kept apart that no proposal holds. A pair kept apart stays in place, folded to its
+      header (unfolded while the list is filtered).</dd>
+    <dt>agent decisions</dt><dd>an agent that curates logs each decision with its confidence (<i>sure</i>, <i>likely</i>,
+      <i>unsure</i>), tags naming what to check (e.g. <i>possible oversplit</i>: units kept apart that may be one neuron) and its
+      reason, shown above the panel for the selected units. <i>to review</i> lists every unit with a decision that is not
+      sure, and a curation opens on it; <i>show</i> also lists one confidence or one tag. Your own decision on a unit
+      (a label, a merge, or <kbd>c</kbd> to confirm it as it is) replaces the agent's, and the unit leaves the list.</dd>
     <dt>uncertain, few spikes, non-somatic</dt><dd>Bombcell's label differs between draws; under 500 spikes; a tag for an
       axonal-looking waveform that does not change the proposal.</dd>
   </dl>
@@ -436,7 +452,7 @@ function step(id, text, state) { const e = document.getElementById(id); e.textCo
 async function openSession(name, curation) {
   const t0 = performance.now(), seconds = () => `${((performance.now() - t0) / 1000).toFixed(1)} s`, asked = `sort=${encodeURIComponent(name)}&curation=${encodeURIComponent(curation)}`;
   S.curation = curation; document.getElementById('curationName').textContent = ' ' + curation;
-  S.otherOf = null; S.show = 'all'; document.getElementById('show').value = 'all';
+  S.otherOf = null; S.show = 'opening'; S.listed = new Set();
   getJSON(`/curations?sort=${encodeURIComponent(name)}`).then(answer => document.getElementById('compare').replaceChildren(
     new Option('compare with…', ''), ...answer.curations.filter(c => c.name !== curation).map(c => new Option(c.name, c.name))));
   document.getElementById('loadingName').textContent = `${shortName(name)} · ${curation}`;
@@ -504,16 +520,64 @@ function markOther() {
 }
 // How a curation groups and labels original units, in words: "257+827 good  |  1121 few spikes"
 const grouping = (unitOfOriginal, originals) => [...new Set(originals.map(m => unitOfOriginal.get(m)))].map(u => `${u.members.join('+')} ${u.label ? word(u.label) : 'no label'}`).join('  |  ');
-// Whether a unit is listed under the "show" choice
-const unsure = u => u.note && (!/^(3 of 3|2 of 2) reviewers$/.test(u.note.by) || u.note.confidence < 0.8);
-const wanted = u => S.show === 'all' || (S.show === 'unsure' ? unsure(u) : u.other !== null && u.other !== (u.label || 'no label'));
-// The reason logged with the decision on each selected unit, and the comparison's label
-function drawNote() {
-  const chosen = S.sel.map(unitOf), reasons = chosen.filter(u => u.note).map(u => `${u.unit}: ${u.note.user}, ${u.note.by} (confidence ${u.note.confidence}): ${u.note.why}`);
+// Decisions an agent logged on a unit, each with its confidence and tags (AGENTS.md); those not sure are to review
+const CONFIDENCE = ['sure', 'likely', 'unsure'];
+const toReview = u => u.notes.some(n => n.confidence === 'unsure' || n.confidence === 'likely');
+const unlikeComparison = u => u.other !== null && u.other !== (u.label || 'no label');
+// Whether a unit is listed under a "show" choice: all, to review, a confidence, a tag, or what differs from the comparison
+const listedBy = (u, choice) => choice === 'all' || (choice === 'review' ? toReview(u) : choice === 'differs' ? unlikeComparison(u)
+  : u.notes.some(n => choice === `confidence:${n.confidence}` || (n.tags || []).some(t => choice === `tag:${t}`)));
+// A filter keeps the original units it matched when chosen (or when the sort opened), so a unit decided under it stays
+// in view, with its new decision, until the filter is chosen again
+const wanted = u => S.show === 'all' || u.members.some(m => S.listed.has(m));
+function listNow() { S.listed = new Set(S.units.filter(u => listedBy(u, S.show)).flatMap(u => u.members)); }
+// The choices of "show" with how many units each lists, only those that list any; a sort opens on what is to review
+function showChoices() {
+  const count = choice => S.units.filter(u => listedBy(u, choice)).length;
+  const option = (choice, text) => new Option(`${text} · ${count(choice)}`, choice);
+  const levels = ['unsure', 'likely', 'sure'].filter(c => count(`confidence:${c}`));
+  const tags = [...new Set(S.units.flatMap(u => u.notes.flatMap(n => n.tags || [])))].sort();
+  const group = (label, options) => options.length ? [Object.assign(document.createElement('optgroup'), {label})].map(g => (g.append(...options), g)) : [];
+  const menu = document.getElementById('show');
+  menu.replaceChildren(new Option('all units', 'all'), ...(count('review') ? [option('review', 'to review')] : []),
+    ...group('agent confidence', levels.map(c => option(`confidence:${c}`, c))), ...group('agent tag', tags.map(t => option(`tag:${t}`, t))),
+    ...(S.otherOf ? [option('differs', `differs from ${S.compare}`)] : []));
+  const values = [...menu.options].map(o => o.value);
+  if (S.show === 'opening') {
+    S.show = values.includes('review') ? 'review' : 'all';
+    listNow();
+  }
+  // The filter in use stays a choice when nothing is left under it
+  if (!values.includes(S.show)) menu.append(new Option(`${S.show.replace(/^(confidence|tag):/, '')} · 0`, S.show));
+  menu.value = S.show;
+  menu.style.display = values.length > 1 ? '' : 'none';
+}
+// The agents' decisions on the selected units, one line each, and both curations' grouping when comparing
+function drawAgent() {
+  const chosen = S.sel.map(unitOf), rows = new Map();
+  for (const u of chosen) for (const n of u.notes) {
+    const what = n.kind === 'merge' ? `merged ${n.units.join(' + ')}` : n.kind === 'keep' ? `kept apart ${n.units.join(' + ')}`
+      : `${chosen.length > 1 ? u.unit + ' ' : ''}${u.label ? word(u.label) : 'no label'}${n.keep ? ` · kept apart ${n.keep.join(' + ')}` : ''}`;
+    rows.set(JSON.stringify([what, n.why]), {...n, what});
+  }
+  const span = (className, text, title) => Object.assign(document.createElement('span'), {className, textContent: text, ...(title ? {title} : {})});
+  const lines = [...rows.values()].map(n => {
+    const line = document.createElement('div');
+    line.append(span(`conf ${CONFIDENCE.includes(n.confidence) ? n.confidence : ''}`, n.confidence), span('what', n.what), ...(n.tags || []).map(t => span('tag', t)),
+                span('why', `${n.why} — ${n.by}`, `${n.why}\n${n.user}, ${n.by}`));
+    return line;
+  });
   // Both curations on the original units selected and on those the comparison groups with them
   const picked = chosen.flatMap(u => u.members), originals = S.otherOf ? [...new Set(picked.flatMap(m => S.otherOf.get(m).members.flatMap(o => S.homeOf.get(o).members)))].sort((a, b) => a - b) : [];
-  const both = originals.length ? [`${S.curation}: ${grouping(S.homeOf, originals)}`, `${S.compare}: ${grouping(S.otherOf, originals)}`] : [];
-  document.getElementById('note').replaceChildren(...[...both, ...reasons].map(line => Object.assign(document.createElement('div'), {textContent: line})));
+  const compared = originals.length ? [[S.curation, S.homeOf], [S.compare, S.otherOf]].map(([name, of]) => {
+    const line = document.createElement('div');
+    line.append(span('conf', name), span('what', grouping(of, originals)));
+    return line;
+  }) : [];
+  const card = document.getElementById('agent');
+  card.replaceChildren(...lines, ...compared);
+  card.style.display = lines.length || compared.length ? 'block' : 'none';
+  document.getElementById('confirm').style.display = chosen.some(toReview) ? '' : 'none';
 }
 async function applyTable(table, touched) {
   S.partners.clear(); S.shared.clear();
@@ -524,7 +588,7 @@ async function applyTable(table, touched) {
   // Possible pairs that appear after the session opened are marked new
   S.firstPairs = S.firstPairs || new Set(S.groups.filter(g => g.section === 'possible').map(g => g.units.join('+')));
   S.byId = new Map(S.units.map(u => [u.unit, u]));
-  markOther();
+  markOther(); showChoices();
   S.sel = S.sel.filter(u => S.byId.has(u)); S.chosen = new Set(S.sel); S.ref = S.ref.filter(u => S.byId.has(u));
   const before = S.lines;
   buildLines();
@@ -761,7 +825,7 @@ function strip(g, units) {
   const similarity = g.similarity === null ? '–' : `${pairs.length === 1 ? '' : '≥ '}${g.similarity.toFixed(2)}`;
   const you = {null: 'not decided', 'merged in part so far': 'merged in part'}[decisionOf(g)] || decisionOf(g);
   // What this app proposed of its own, if anything
-  const app = [g.section === 'possible' ? 'found by its search' : g.proposer ? '' : 'similar waveforms', pairs.some(p => p.shared) ? 'duplicate spikes' : ''].filter(Boolean).join(', ');
+  const app = [g.section === 'possible' ? (g.found ? 'found by its search' : '') : g.proposer ? '' : 'similar waveforms', pairs.some(p => p.shared) ? 'duplicate spikes' : ''].filter(Boolean).join(', ');
   return [[['Kilosort: ', T.text2], [g.kilosort.split('; ').map(k => KILOSORT[k]).join('; '), T.text], [` (similarity ${similarity})`, T.text2]],
           [['Bombcell if merged: ', T.text2], [word(merged.bombcell), T.ink[merged.bombcell]]],
           ...(app ? [[['this app: ', T.text2], [app, T.text]]] : []),
@@ -777,8 +841,11 @@ function decisionOf(g) {
   const some = g.units.some(id => unitOf(id).members.length > 1);
   return g.units.length === 1 ? 'merged' : openGroup(g) ? (some ? 'merged in part so far' : null) : some ? 'merged in part' : 'kept apart';
 }
+// Units and groups decided: labelled and closed
+const decided = () => ({units: new Set(S.units.filter(u => u.label).map(u => u.unit)),
+                        groups: new Set(S.groups.filter(g => !openGroup(g) && g.units.every(id => unitOf(id).label)).map(g => g.units.join('+')))});
 function buildLines() {
-  if (S.remaining && !S.done) S.done = {units: new Set(S.units.filter(u => u.label).map(u => u.unit)), groups: new Set(S.groups.filter(g => !openGroup(g) && g.units.every(id => unitOf(id).label)).map(g => g.units.join('+')))};
+  if (S.remaining && !S.done) S.done = decided();
   const perLine = Math.max(1, Math.floor(list.clientWidth / TILE_MIN)), lines = [];
   S.tileW = list.clientWidth / perLine;
   // A tile's three contamination measures on one line, or two when the tile is narrow
@@ -792,19 +859,22 @@ function buildLines() {
   if (document.getElementById('depth').checked) {
     [...S.units].sort(byDepth).filter(shown).forEach((u, k) => lines.push({type: 'unit', units: [u], h: ROW + (k === 0 ? AXIS_H : 0), axis: k === 0}));
   } else {
+    const inGroups = new Set();
     for (const [section, title] of SECTIONS) {
       const members = S.units.filter(u => u.section === section).sort(byDepth), left = members.filter(u => !u.label).length;
       const groups = S.groups.filter(g => g.section === section), open = groups.filter(openGroup);
       if (section === 'non_soma' && !members.length) continue;
+      const at = lines.length;
       // Merge groups: open groups by proposer, adding up to those left
       const theirs = open.filter(g => g.proposer).length;
       const count = section === 'groups' ? `${open.length} to review (Kilosort ${theirs} · this app ${open.length - theirs})` : section === 'possible' ? `${open.length} to review` : `${left} to review`;
-      lines.push({type: 'header', section, units: [], h: HEAD, title, count, accept: !['groups', 'possible', 'uncertain', 'non_soma'].includes(section)});
+      // Filtered: the header counts what is listed under it
+      lines.push({type: 'header', section, units: [], h: HEAD, title, count: S.show === 'all' ? count : '', accept: S.show === 'all' && !['groups', 'possible', 'uncertain', 'non_soma'].includes(section)});
       // A group's header: its units and the decision strip in four cells over the plot columns (up to three lines each,
       // two when wide), then the scales its rows share; a possible pair kept apart is its header alone
       if (section === 'groups' || section === 'possible') for (const g of groups.filter(g => (!S.remaining || !S.done.groups.has(g.units.join('+'))) && g.units.map(unitOf).some(wanted))) {
         // TODO only: a decided group shows only its units still to label
-        const units = g.units.map(unitOf).filter(u => !S.remaining || openGroup(g) || !S.done.units.has(u.unit)), collapsed = section === 'possible' && g.kept;
+        const units = g.units.map(unitOf).filter(u => !S.remaining || openGroup(g) || !S.done.units.has(u.unit)), collapsed = section === 'possible' && g.kept && S.show === 'all';
         const title = g.units.length === 1 ? `${units[0].members.join(' + ')} → ${units[0].unit}` : g.units.join(' + ');
         const titleLines = wrapped(measure, title, TEXT_W - 30, 'bold 15px system-ui');
         const stripLines = drawParts(measure, stripParts(g, g.units.map(unitOf)), 12, 0, list.clientWidth - 24, '600 13px system-ui', false, 17);
@@ -817,9 +887,13 @@ function buildLines() {
       }
       else if (section === 'uncertain') members.filter(shown).forEach((u, k) => lines.push({type: 'unit', section, units: [u], h: ROW + (k === 0 ? AXIS_H : 0), axis: k === 0}));
       else {
-        const tiles = members.filter(shown);
+        const tiles = members.filter(u => shown(u) && (S.show === 'all' || !inGroups.has(u.unit)));
         for (let i = 0; i < tiles.length; i += perLine) lines.push({type: 'tiles', section, units: tiles.slice(i, i + perLine), h: S.tileH + (i ? 0 : AXIS_H), axis: !i});
       }
+      // Filtered: a section with nothing listed is left out
+      if (S.show !== 'all' && lines.length === at + 1) lines.pop();
+      if (S.show !== 'all' && lines.length > at) lines[at].count = `${lines.slice(at).reduce((n, l) => n + (l.type === 'group' ? 1 : l.units.length), 0)} listed`;
+      lines.slice(at).filter(l => l.type === 'group').forEach(l => l.units.forEach(u => inGroups.add(u.unit)));
     }
   }
   let y = 0;
@@ -834,7 +908,9 @@ function buildLines() {
   const flagged = S.units.filter(u => u.flagged).length;
   const parts = [[open('groups'), 'groups', 'data-section="groups"'], [open('possible'), 'pairs', 'data-section="possible"'], [units, 'units', 'data-units="1"']].filter(([n]) => n)
     .map(([n, name, link]) => `<a ${link}><b>${n.toLocaleString()}</b> ${name}</a>`).concat(flagged ? [`<a data-flagged="1">flagged <b>${flagged}</b></a>`] : []);
-  document.getElementById('left').innerHTML = parts.length ? 'to review: ' + parts.join(' · ') : '<b>nothing left to review — ready to export</b>';
+  const review = S.units.filter(toReview).length;
+  const all = parts.concat(review ? [S.show === 'review' ? `<b>${review.toLocaleString()}</b> agent decisions` : `<a data-review="1"><b>${review.toLocaleString()}</b> agent decisions</a>`] : []);
+  document.getElementById('left').innerHTML = all.length ? 'to review: ' + all.join(' · ') : '<b>nothing left to review — ready to export</b>';
 }
 // Focus is kept as a unit id, so it survives rebuilding the list; a focus that a decision hid (remaining only) is the
 // line now at its place
@@ -1717,7 +1793,7 @@ function drawMany(chosen, w) {
 // `only`: the sections a change touches; the others keep their canvases while the panel shows the same item at the same
 // width. The sections on screen are drawn at once, the others on the next frame.
 function drawPanel(only) {
-  updateButtons(); drawNote();
+  updateButtons(); drawAgent();
   const chosen = S.sel.map(unitOf), units = [...chosen, ...S.ref.map(unitOf)], n = units.length, w = compareBox.clientWidth - 4;
   const colors = units.map(u => n === 1 ? T.trace : S.colors.get(u.unit)), dashed = units.map(u => S.ref.includes(u.unit));
   cancelAnimationFrame(S.panelFrame);
@@ -2338,11 +2414,18 @@ async function key(k, sel) {
     if (!S.floorDraft || S.floorDraft.unit !== u.unit) { compareBox.scrollTop = S.sectionY.floor; return status('click in the plot to set the floor', false, true); }
     return act({kind: 'floor', unit: u.unit, floor: S.floorDraft.floor});
   }
-  if (!['F', 'M', 'U', 'g', 'm', 'n', 'u', 'f', 'Backspace', 'a'].includes(k)) return;
+  if (!['F', 'M', 'U', 'g', 'm', 'n', 'u', 'f', 'Backspace', 'a', 'c'].includes(k)) return;
 
   // Decisions need their target on screen
   if (k !== 'a' && sel.length && focusShown() && !onScreen(line)) { scrollToFocus(); return status('the selection was off screen — it is shown now; press the key again', false, true); }
   if (k === 'F') return sel.length ? act({kind: 'flag', units: sel}) : status('Flag: click a unit first');
+  // Confirm: the agents' decisions on the selected units made again as yours, so they leave what is to review
+  if (k === 'c') {
+    const mine = sel.filter(id => toReview(unitOf(id)));
+    if (!mine.length) return status('Confirm: select a unit with an agent decision to review');
+    if (await act({kind: 'label', labels: Object.fromEntries(mine.map(id => [id, unitOf(id).label]))})) status(`confirmed ${mine.join(', ')}`);
+    return;
+  }
   if (k === 'U') return sel.length === 1 && unitOf(sel[0]).members.length > 1 ? unmerge(sel[0]) : status('Unmerge: select one merged unit first');
   if (k === 'M') {
     if (sel.length < 2) return status('Merge: select two or more units (click a merge group, or ctrl+click units)');
@@ -2525,6 +2608,7 @@ document.getElementById('left').addEventListener('click', e => {
   enqueue(() => {
     const busy = new Set(S.groups.filter(openGroup).flatMap(g => g.units));
     if (link.dataset.flagged) return show([S.units.find(u => u.flagged).unit]);
+    if (link.dataset.review) { S.show = 'review'; listNow(); showChoices(); buildLines(); assignColors(); drawAll(); return; }
     if (link.dataset.units) return show([S.lines.flatMap(l => l.type === 'header' ? [] : l.units).find(u => !u.label && !busy.has(u.unit)).unit]);
     const index = S.lines.findIndex(l => l.type === 'group' && l.group.section === link.dataset.section && openGroup(l.group));
     if (index < 0) return status('that section is only in the sectioned list (untick depth order)');
@@ -2534,12 +2618,12 @@ document.getElementById('left').addEventListener('click', e => {
 // Remaining only: the list without what is decided
 // The decided units and groups are taken when it is ticked, so later decisions stay in view until it is ticked again
 function setRemaining(on) {
-  S.done = {units: new Set(S.units.filter(u => u.label).map(u => u.unit)), groups: new Set(S.groups.filter(g => !openGroup(g) && g.units.every(id => unitOf(id).label)).map(g => g.units.join('+')))};
+  S.done = decided();
   S.remaining = on; remember('remaining', on ? '1' : '');
   document.getElementById('remaining').checked = on;
   buildLines(); assignColors(); drawAll(); scrollToFocus();
 }
-document.getElementById('show').addEventListener('change', e => { e.target.blur(); enqueue(() => { S.show = e.target.value; buildLines(); assignColors(); drawAll(); scrollToFocus(); }); });
+document.getElementById('show').addEventListener('change', e => { e.target.blur(); enqueue(() => { S.show = e.target.value; listNow(); buildLines(); assignColors(); drawAll(); scrollToFocus(); }); });
 document.getElementById('compare').addEventListener('change', e => { e.target.blur(); enqueue(async () => {
   const other = e.target.value ? await getJSON(`/table?sort=${encodeURIComponent(S.name)}&curation=${encodeURIComponent(e.target.value)}`) : null;
   const merged = other ? other.units.filter(u => u.members.length > 1) : [];
@@ -2548,7 +2632,7 @@ document.getElementById('compare').addEventListener('change', e => { e.target.bl
     for (const u of merged) u.waveform = waveforms[u.unit];
   }
   S.compare = e.target.value; S.otherOf = other && new Map(other.units.flatMap(u => u.members.map(m => [m, u])));
-  markOther(); buildLines(); assignColors(); drawAll(); scrollToFocus();
+  markOther(); listNow(); showChoices(); buildLines(); assignColors(); drawAll(); scrollToFocus();
 }); });
 document.getElementById('remaining').addEventListener('change', e => { e.target.blur(); enqueue(() => setRemaining(e.target.checked)); });
 document.getElementById('panel').addEventListener('click', e => {

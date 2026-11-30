@@ -51,7 +51,7 @@ measured from the binary:
 
 ### 3. Curate
 
-    pixelbat-curate                  # one app per machine, http://localhost:8780 (--port for another)
+    pixelbat-curate                  # one app per machine, http://localhost:9999 (--port for another)
 
 The app starts on its Open dialog (later: **Open…**), three panes. Left: favourite folders (**Pin folder** adds the
 folder listed in the middle) and the recent sorts on the machine. Middle: the folders of the path at the top (type or
@@ -63,7 +63,7 @@ the name typed. A sort has any number of curations, made by a person or by a pro
 The address bar holds the open sort and curation (`?sort=/path&curation=name`), so a link or bookmark reopens them.
 Opening shows what is being waited for: the app, the unit data arriving, the unit table, drawing. A sort
 with `curation/opened` opens in about 2 s; without it, or after its files or the app's code changed, the app builds it
-first (10 to 30 s, each step named on the loading card). From another machine, tunnel first: `ssh -L 8780:localhost:8780 HOST` (the app listens on the
+first (10 to 30 s, each step named on the loading card). From another machine, tunnel first: `ssh -L 9999:localhost:9999 HOST` (the app listens on the
 machine itself only). The app keeps the three sorts opened last, reading their large arrays from disk as they are used, and the page loads
 50 to 120 MB (compressed) once per sort. Press `?` in the page for the keys and every term.
 
@@ -73,6 +73,10 @@ machine itself only). The app keeps the three sorts opened last, reading their l
 - A new sort is a new folder, so a log never meets another sort's unit numbers.
 - One curator per sort at a time. A second open page is refused once ("this page was out of date") and then
   continues on the new state. Undo removes the last decision of the sort, whoever made it.
+- A program that curates (an agent) logs every decision with a confidence (sure, likely, unsure), tags and a reason,
+  by the convention in `AGENTS.md`. To review one: make a copy of its curation in the Open dialog and open it; it opens
+  on "to review" (every decision that is not sure). `e` goes to the next, `c` confirms it as it is, any label or merge
+  replaces it; "compare with…" the original lists what you changed.
 
 ### 4. Export
 

@@ -542,9 +542,18 @@ def unit_table(data, state):
             continue
         else:
             apart = False
-        possible.append({'units': now, 'kilosort': 'not proposed', 'proposer': None, 'section': 'possible', 'kept': apart,
+        possible.append({'units': now, 'kilosort': 'not proposed', 'proposer': None, 'section': 'possible', 'kept': apart, 'found': True,
                          'also_similar': [], 'if_merged': {k: merged_unit(data, spikes_key(sorted(originals), floors))[k] for k in summary},
                          'similarity': kilosort_similarity(data, sorted(originals)), 'pairs': group_pairs(data, members, floors, now)})
+    # Units kept apart by a decision that no listed group holds, listed as decided so the decision can be reviewed
+    listed = [set(g['units']) for g in groups + possible]
+    for originals in kept:
+        now = sorted({current[m] for m in originals})
+        if len(now) > 1 and set(now) not in listed:
+            listed.append(set(now))
+            possible.append({'units': now, 'kilosort': 'not proposed', 'proposer': None, 'section': 'possible', 'kept': True, 'found': False,
+                             'also_similar': [], 'if_merged': {k: merged_unit(data, spikes_key(sorted(originals), floors))[k] for k in summary},
+                             'similarity': kilosort_similarity(data, sorted(originals)), 'pairs': group_pairs(data, members, floors, now)})
     paired = {u for g in possible if not g['kept'] for u in g['units']}
     table = []
     for unit, parts in members.items():

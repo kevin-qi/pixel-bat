@@ -47,12 +47,12 @@ a few minutes with 8 for a 17 min one.
 
 ## 3. Curate
 
-    .venv/bin/pixelbat-curate                  # one app per machine: http://localhost:8780
+    .venv/bin/pixelbat-curate                  # one app per machine: http://localhost:9999
 
 The app starts on its picker: browse to a sort folder or choose one of the recent sorts (filter by words, order by any
 column), then curate; `?` lists the keys and every term. Decisions are saved as they are made.
 Export (the button, or `pixelbat-curate export SORT CURATION`) writes `curation/phy/<CURATION>`, which loads like a Phy-curated folder.
-From another machine: `ssh -L 8780:localhost:8780 HOST`, then the same address. Details:
+From another machine: `ssh -L 9999:localhost:9999 HOST`, then the same address. Details:
 `pixelbat/curation/README.md`.
 
 ## Not yet generic

@@ -386,13 +386,15 @@ for k, start in enumerate(range(0, len(single), UNITS_PER_SHEET)):
 for item in items:
     for p in item['pairs']:
         p['side_notch'] = {side: {flank: side_notch(p, side, flank) for flank in ['near', 'far']} for side in p['sides']}
-# For the scan of a finished curation: good neighbours whose correlogram says one neuron, and good units over the limit
+# For the scan of a finished curation: neighbours whose correlogram says one neuron that no decision keeps apart, and
+# good units over the limit
+kept = {frozenset((a, b)) for g in table['groups'] if g['kept'] for a, b in itertools.combinations(g['units'], 2)}
+oversplit = [{'a': a, 'b': b, 'centre_over_flank': ratio, 'centre_expected': expected, 'footprint_r': footprint_r}
+             for (a, b), (ratio, expected, footprint_r) in tests.items() if expected >= 10 and ratio <= 0.15 and not {a, b} & noise and frozenset((a, b)) not in kept]
 good = {u for u, r in units.items() if r['label'] == 'good'}
-double_counts = [{'a': a, 'b': b, 'centre_over_flank': ratio, 'centre_expected': expected, 'footprint_r': footprint_r}
-                 for (a, b), (ratio, expected, footprint_r) in tests.items() if {a, b} <= good and expected >= 10 and ratio <= 0.15]
 over_limit = [{'unit': u, 'foreign': units[u]['rp_contamination'], 'pairs_expected': units[u]['rp_expected']} for u in sorted(good)
               if (units[u]['rp_expected'] or 0) >= 10 and units[u]['rp_contamination'] > 0.2]
-json.dump({'double_counts': double_counts, 'over_limit': over_limit, 'unlabelled': sorted(u for u, r in units.items() if r['label'] is None), 'items': items, 'sheets': sheets, 'lines': {u: unit_line(u) for u in single}, 'units': {u: {k: units[u][k] for k in ['rp_seen', 'rp_expected', 'auto_few', 'n_spikes', 'rp_contamination', 'presence', 'proposed', 'flips', 'amp_thirds', 'members', 'label', 'failed', 'positive', 'p2p', 'snr']}
+json.dump({'oversplit': oversplit, 'over_limit': over_limit, 'unlabelled': sorted(u for u, r in units.items() if r['label'] is None), 'items': items, 'sheets': sheets, 'lines': {u: unit_line(u) for u in single}, 'units': {u: {k: units[u][k] for k in ['rp_seen', 'rp_expected', 'auto_few', 'n_spikes', 'rp_contamination', 'presence', 'proposed', 'flips', 'amp_thirds', 'members', 'label', 'failed', 'positive', 'p2p', 'snr']}
                                      for u in units}, 'single': single},
           open(f'{out}/evidence.json', 'w'), default=lambda v: None if np.isnan(v) else float(v))
 print(f'{out}: {len(items)} open groups/pairs ({sum(len(i["pairs"]) for i in items)} pairs), '
