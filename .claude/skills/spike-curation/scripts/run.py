@@ -354,6 +354,8 @@ shutil.rmtree(f'{out}/scan', ignore_errors=True)
 subprocess.run([sys.executable, f'{HERE}/evidence.py', sort, curation, f'{out}/scan'], check=True)
 scan = json.load(open(f'{out}/scan/evidence.json'))
 table = json.load(urllib.request.urlopen(f'{SERVER}/table?sort={asked}', timeout=3600))
+# Decisions with a confidence already on each unit, so a scan run again posts nothing twice
+noted = {u['unit']: u['notes'] for u in table['units']}
 for p in scan['oversplit']:
     why = (f'found by the final scan: correlogram centre/flank {p["centre_over_flank"]:.2f} with {p["centre_expected"]:.0f} centre pairs expected, '
            f'footprint r {p["footprint_r"]:.2f}; no decision kept the two apart')
@@ -365,24 +367,33 @@ for p in scan['oversplit']:
 scanned = {frozenset((p['a'], p['b'])) for p in scan['oversplit']}
 undecided = [item['units'] for item in scan['items'] if item['section'] == 'possible' and frozenset(item['units']) not in scanned]
 for units in undecided:
+    if any(n['kind'] == 'keep' and sorted(n['units']) == sorted(units) for n in noted[units[0]]):
+        continue
     why = 'proposed by the curation app after the last pass of the agents; no agent read it'
     stake = keep_without_stake([scan['units'][str(u)]['label'] for u in units])
     table = post(sort, curation, {'kind': 'keep', 'units': units, 'confidence': 'sure' if stake else 'unsure', 'tags': ['possible oversplit'] + ([stake] if stake else []),
                                   'why': why, 'by': 'scan'}, table['version'])
+# Good units over the foreign-spike limit relabelled mua
+for o in scan['over_limit']:
+    why = f'found by the final scan: good with foreign {o["foreign"]:.1%} from {o["pairs_expected"]:.1f} pairs expected, over the 20% limit'
+    table = post(sort, curation, {'kind': 'label', 'labels': {str(o['unit']): 'mua'}, 'confidence': 'sure', 'tags': ['over foreign limit'], 'why': why, 'by': 'scan'},
+                 table['version'])
+    scan['units'][str(o['unit'])]['label'] = 'mua'
 # Every label checked against the evidence rules (grading.py): a label its refractory period does not decide is
 # labelled again, as it is, with the doubts on it
 for unit, u in scan['units'].items():
     caps = label_caps(u)
-    if caps:
-        table = post(sort, curation, {'kind': 'label', 'labels': {unit: u['label']}, 'confidence': least([c[0] for c in caps]), 'tags': sorted({c[1] for c in caps}),
-                                      'why': '; '.join(c[2] for c in caps), 'by': 'scan'}, table['version'])
+    doubt = {'confidence': least([c[0] for c in caps]), 'tags': sorted({c[1] for c in caps}), 'why': '; '.join(c[2] for c in caps), 'by': 'scan'} if caps else None
+    last = [{key: n[key] for key in ['confidence', 'tags', 'why', 'by']} for n in noted[int(unit)] if n['kind'] == 'label'][-1:]
+    if caps and last != [doubt]:
+        table = post(sort, curation, {'kind': 'label', 'labels': {unit: u['label']}, **doubt}, table['version'])
 labels = pd.Series([u['label'] for u in table['units']]).value_counts(dropna=False).to_dict()
 summary = {'units': len(table['units']), 'merged': sum(len(u['members']) > 1 for u in table['units']), 'labels': labels, 'weighted_tokens': weighted_tokens(),
            'oversplit': scan['oversplit'], 'over_limit': scan['over_limit'], 'unlabelled': scan['unlabelled'], 'undecided_possible_pairs': undecided}
 json.dump(summary, open(f'{out}/summary.json', 'w'), indent=1)
 print(f'{out}: {summary["units"]} units, {summary["merged"]} merged, labels {labels}; {weighted_tokens() / 1e6:.2f}M weighted tokens', flush=True)
 print(f'scan: {len(scan["oversplit"])} neighbour pairs sharing a refractory gap and {len(undecided)} pairs proposed after the last pass kept apart as possible '
-      f'oversplits; {len(scan["over_limit"])} good units over the foreign-spike limit: {[u["unit"] for u in scan["over_limit"]]}', flush=True)
+      f'oversplits; {len(scan["over_limit"])} good units over the foreign-spike limit relabelled mua: {[u["unit"] for u in scan["over_limit"]]}', flush=True)
 still_open = [item['item'] for item in scan['items'] if item['section'] == 'groups']
 if scan['unlabelled'] or still_open:
     raise RuntimeError(f'the curation is not finished: {len(scan["unlabelled"])} units unlabelled, {len(still_open)} proposed groups open')

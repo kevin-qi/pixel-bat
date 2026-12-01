@@ -29,7 +29,8 @@ the same format a person makes in the curation app, so it is reviewed, amended a
    label merged units and search them for further unproposed pairs.
 6. **Scan.** After at most 8 passes the curation is checked without agents: neighbouring units (peaks within 60 um)
    with an empty correlogram centre between them that no decision keeps apart, and possible pairs the app proposed
-   only after the last pass, are kept apart as `possible oversplit` (unsure). Every label is checked against the
+   only after the last pass, are kept apart as `possible oversplit` (unsure). A good unit over 20% foreign spikes
+   with at least 10 refractory pairs expected is relabelled mua (`over foreign limit`). Every label is checked against the
    evidence rules (`scripts/grading.py`) and, where they doubt it, labelled again as it is with the doubt's level, tags
    and numbers. A unit left unlabelled or a proposed group left open fails the run. Everything is also listed in
    `OUT/summary.json`.
