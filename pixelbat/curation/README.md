@@ -75,8 +75,8 @@ machine itself only). The app keeps the three sorts opened last, reading their l
   continues on the new state. Undo removes the last decision of the sort, whoever made it.
 - A program that curates (an agent) logs every decision with a confidence (sure, likely, unsure), tags and a reason,
   by the convention in `AGENTS.md`. To review one: make a copy of its curation in the Open dialog and open it; it opens
-  on "to review" (every decision that is not sure). `e` goes to the next, `c` confirms it as it is, any label or merge
-  replaces it; "compare with…" the original lists what you changed.
+  on "not sure" (every decision that is likely or unsure). What you leave stands; change what is wrong with any label
+  or merge, as when curating; "compare with…" the original lists what you changed.
 
 ### 4. Export
 
@@ -165,7 +165,8 @@ Flight clusters 2 and up are the paths.
 - **Uncertain units**: the Bombcell label differs between five independent draws of 500 spikes.
 - **Proposed good / mua / noise**: Bombcell's label (thresholds in `thresholds.json`; its mua test is
   foreign spikes at most 20% (pairs 0.25 to 1.25 ms apart against the unit's own rate 10 to 50 ms away),
-  at least 500 spikes, presence at least 0.5). `a` accepts a screen of tiles.
+  at least 500 spikes, presence at least 0.5). A tile shows the waveform, the autocorrelogram and the amplitude of the
+  unit's sampled spikes over the session. `a` accepts a screen of tiles.
   A `non-somatic` tag marks axonal-looking waveforms (Bombcell's shape tests); it does not change the proposal.
 - **Few spikes**: units (and merged units) under 500 spikes, proposed `few` unless proposed noise; label `f`. Flag is `shift+F`.
 - Labels (`g`, `m`, `n`, `u` unstable, `f` few) apply to every selected unit with one press and shade it in place; nothing leaves the list or changes section, except a possible-merge pair once merged or labelled noise. `z` undoes the last

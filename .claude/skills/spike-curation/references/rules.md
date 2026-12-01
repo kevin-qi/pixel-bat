@@ -121,3 +121,5 @@ Tags name what a person checking the decision should look at; give every one tha
 - amplitude stability (label): the label rests on the amplitude over the session.
 - few pairs (label): the label rests on a foreign-spike estimate from under ~10 pairs expected.
 - shape test overruled (label): a failed Bombcell shape test was overruled.
+The final scan adds its own tags from the evidence rules (SKILL.md): few pairs, over foreign limit, under foreign
+limit, bombcell disagrees, waveform shape, spikes at centre, empty centre.

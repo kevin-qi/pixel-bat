@@ -55,6 +55,20 @@ Export (the button, or `pixelbat-curate export SORT CURATION`) writes `curation/
 From another machine: `ssh -L 9999:localhost:9999 HOST`, then the same address. Details:
 `pixelbat/curation/README.md`.
 
+## 4. Curation by agents (optional), then review
+
+Claude agents can curate a prepared sort into a new curation: every merge decided and every unit labelled, each
+decision with its confidence (sure, likely, unsure), tags naming what to check and its reason. It needs Claude Code
+logged in on the machine (`claude`), and costs about 10M weighted tokens and an hour for a 40 min, 1,300-unit sort.
+
+    .claude/skills/spike-curation/scripts/curate.sh SORT claude_<yymmdd> RESULTS_FOLDER 15
+
+Run from the repository folder (or ask Claude Code there to curate a sort: the skill is in `.claude/skills/`). To
+review, copy the agents' curation in the app's Open dialog and open the copy: it opens on "not sure", every decision
+that is likely or unsure. What you leave stands; change what is wrong with a label or merge, as when curating;
+"compare with…" the agents' curation lists what you changed. Details: `.claude/skills/spike-curation/SKILL.md`; the
+logging convention any curating program follows: `pixelbat/curation/AGENTS.md`.
+
 ## Not yet generic
 
 - Trodes only: the sorters read a Trodes coordinates file and the `.rec` header, and the shank of each site comes from
@@ -74,3 +88,5 @@ From another machine: `ssh -L 9999:localhost:9999 HOST`, then the same address. 
   script uses only `export_rec_dir` from them, with the Trodes folder given explicitly.
 - `pixelbat/curation/checks/` are verification scripts written for our data; only `browser_test.py` is general (it
   needs `playwright` and a Chromium path set at its top).
+- The agent curation's rules were written and judged on our Kilosort 2.5 sorts of bat hippocampus and entorhinal
+  cortex (one session judged in full); its private app uses port 8796.

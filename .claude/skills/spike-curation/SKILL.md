@@ -29,9 +29,28 @@ the same format a person makes in the curation app, so it is reviewed, amended a
    label merged units and search them for further unproposed pairs.
 6. **Scan.** After at most 8 passes the curation is checked without agents: neighbouring units (peaks within 60 um)
    with an empty correlogram centre between them that no decision keeps apart, and possible pairs the app proposed
-   only after the last pass, are kept apart as `possible oversplit` (unsure); good units over the foreign-spike limit
-   are labelled good again as unsure, tagged `over foreign limit`. A unit left unlabelled or a proposed group
-   left open fails the run. Everything is also listed in `OUT/summary.json`.
+   only after the last pass, are kept apart as `possible oversplit` (unsure). Every label is checked against the
+   evidence rules (`scripts/grading.py`) and, where they doubt it, labelled again as it is with the doubt's level, tags
+   and numbers. A unit left unlabelled or a proposed group left open fails the run. Everything is also listed in
+   `OUT/summary.json`.
+
+**Evidence rules** (`scripts/grading.py`): only a well-measured refractory period makes a decision sure; anything
+resting on waveform shape, stability, a sorter's or Bombcell's test is at most likely, so a person sees it. A decision
+the reviewers did not settle (investigator, adjudicator) is at most likely. Labels:
+- good: unsure when the 95% interval of its foreign spikes (exact Poisson on the refractory pairs) reaches over 20%
+  (`few pairs`, `over foreign limit`), presence under 0.5 or an amplitude third outside 0.7-1.4; likely when Bombcell
+  failed a shape test or proposed noise (`shape test overruled`) or proposed anything else (`bombcell disagrees`).
+- mua: unsure when the interval reaches 20% or below (`few pairs`, `under foreign limit`: mua from something else).
+- noise: likely (`waveform shape`), unsure when Bombcell did not propose noise (`shape test overruled`).
+- unstable: likely by the presence or amplitude rule it breaks (`presence`, `amplitude stability`), unsure by the one
+  it does not; few: sure (a count).
+Groupings, per pair of the item: merged with no testable centre (`timing untestable`, likely), a centre/flank of 0.2-0.5
+(`partial notch`, likely) or over 0.5 (`spikes at centre`, unsure); kept apart with footprints alike (r >= 0.85) and an
+untested centre (likely) or a centre/flank of at most 0.5 (`empty centre`, unsure).
+A grouping that cannot change which units are good is sure whatever else, tagged why: a merge of a `small piece` (all
+parts but the largest at most 10% of the spikes, under the 20% foreign spikes a good unit may hold), a merge with `no
+good at stake` (no part good on its own, 500 spikes and foreign spikes not surely over 20%, and the merged unit not
+good), and units kept apart of which fewer than two are good (`no good at stake`).
 
 The rules the agents follow are `references/rules.md`; the playbook for hard cases is `references/hard_cases.md`.
 Read both before changing either, or before judging a case yourself.

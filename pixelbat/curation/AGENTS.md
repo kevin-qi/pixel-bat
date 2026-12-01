@@ -45,7 +45,7 @@ listed with the curator's rules (the spike-curation skill: `references/rules.md`
 
 ## Review in the app
 
-A curation with program decisions opens on "to review": every unit with a decision in force that is `likely` or
-`unsure`; `sure` decisions are not reviewed unless asked for. The "show" menu also lists one confidence or one tag,
-and the decisions on the selected units appear above the evidence. A person's own decision on a unit (a label, a
-merge, or `c` to confirm it as it is) replaces the program's on it, so a reviewed unit leaves the list.
+Reviewing a curation is curating it with every decision already made: what the person leaves stands, what they change
+is their own decision, and nothing else is recorded. A curation with program decisions opens on "not sure": every
+unit with a decision in force that is `likely` or `unsure`. The "show" menu also lists one confidence or one tag, and
+the decisions on the selected units appear above the evidence. A person's decision on a unit replaces the program's.

@@ -10,6 +10,7 @@ import sys
 import urllib.parse
 import urllib.request
 
+from grading import keep_without_stake, merge_without_stake
 from posting import post
 
 SERVER = 'http://localhost:8796'
@@ -28,8 +29,11 @@ for item, d in final.items():
     for merged in d['merge']:
         now = {tuple(sorted(u['members'])): u['unit'] for u in table['units']}
         whole = tuple(sorted(m for u in merged for m in members[u]))
+        # A merge that cannot change which units are good needs no review: sure, tagged why
+        stake = merge_without_stake([evidence['units'][str(u)] for u in merged], d['labels']['+'.join(map(str, merged))])
+        level, tags = ('sure', d['tags']['grouping'] + [stake]) if stake else (d['confidence']['grouping'], d['tags']['grouping'])
         if whole not in now:
-            table = post(sort, curation, {'kind': 'merge', 'units': [now[tuple(members[u])] for u in merged], 'confidence': d['confidence']['grouping'], 'tags': d['tags']['grouping'], **reason},
+            table = post(sort, curation, {'kind': 'merge', 'units': [now[tuple(members[u])] for u in merged], 'confidence': level, 'tags': tags, **reason},
                          table['version'])
             merges += 1
 
@@ -52,7 +56,10 @@ for item, d in final.items():
     units_now = [now[tuple(sorted(m for u in key.split('+') for m in members[int(u)]))]['unit'] for key in d['labels']]
     recorded = any(sorted(event['units'] if event['kind'] == 'keep' else event.get('keep', [])) == sorted(units_now) for event in map(json.loads, open(log)))
     if len(units_now) > 1 and not recorded:
-        table = post(sort, curation, {'kind': 'keep', 'units': units_now, 'confidence': d['confidence']['grouping'], 'tags': d['tags']['grouping'] + ['possible oversplit'], **reason},
+        # Kept apart with fewer than two good units cannot count one neuron twice among the good units: sure, tagged why
+        stake = keep_without_stake(d['labels'].values())
+        level, tags = ('sure', d['tags']['grouping'] + [stake]) if stake else (d['confidence']['grouping'], d['tags']['grouping'])
+        table = post(sort, curation, {'kind': 'keep', 'units': units_now, 'confidence': level, 'tags': sorted(set(tags + ['possible oversplit'])), **reason},
                      table['version'])
         kept += 1
 unlabelled = [u['unit'] for u in table['units'] if u['label'] is None]

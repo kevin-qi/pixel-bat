@@ -80,7 +80,6 @@
   #agent .conf.unsure { background: #e8590c; color: #fff; }
   #agent .what { flex: 0 0 auto; font-weight: 600; } #agent .tag { flex: 0 0 auto; font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--key); color: var(--fg2); line-height: 18px; }
   #agent .why { flex: 1 1 auto; min-width: 0; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #confirm { border-color: #e8590c; color: #e8590c; font-weight: 600; }
   #loading { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); width: min(620px, 80vw); background: var(--bg); border: 1px solid var(--line);
              padding: 14px 28px 20px; box-shadow: 0 4px 30px #0007; display: none; font-size: 15px; z-index: 7; }
   #loading h3 { margin: 4px 0 12px; overflow-wrap: anywhere; } #loading .step { margin: 7px 0 3px; opacity: 0.55; } #loading .step.now { opacity: 1; font-weight: 600; }
@@ -119,7 +118,6 @@
       <button data-key="n" class="label" data-label="noise" title="Label noise (n)">noise<span class="k"> n</span></button>
       <button data-key="u" class="label" data-label="unstable" title="Label unstable (u)">unstable<span class="k"> u</span></button>
       <button data-key="f" class="label" data-label="few" title="Label few spikes (f)">few<span class="k"> f</span></button>
-      <button id="confirm" data-key="c" title="Confirm the agents' decisions on the selected units as they are (c)">✓ confirm<span class="k"> c</span></button>
       <span class="fill"></span><button data-key="z" title="Undo the last decision (z)">Undo<span class="k"> z</span></button>
     </div>
     <div id="agent"></div>
@@ -176,7 +174,6 @@
     <table><tr><th colspan="2">Decide (on the selection, which stays)</th></tr>
       <tr><td><kbd>g</kbd> <kbd>m</kbd> <kbd>n</kbd> <kbd>u</kbd> <kbd>f</kbd></td><td>good, mua, noise, unstable, few spikes</td></tr>
       <tr><td><kbd>⌫</kbd></td><td>remove the label</td></tr>
-      <tr><td><kbd>c</kbd></td><td>confirm the agents' decisions on the selected units as they are</td></tr>
       <tr><td>shift+<kbd>M</kbd></td><td>merge the selected units</td></tr>
       <tr><td>shift+<kbd>U</kbd>, Unmerge</td><td>split a merged unit again</td></tr>
       <tr><td><kbd>a</kbd></td><td>accept the tiles on screen as proposed</td></tr>
@@ -215,9 +212,9 @@
       header (unfolded while the list is filtered).</dd>
     <dt>agent decisions</dt><dd>an agent that curates logs each decision with its confidence (<i>sure</i>, <i>likely</i>,
       <i>unsure</i>), tags naming what to check (e.g. <i>possible oversplit</i>: units kept apart that may be one neuron) and its
-      reason, shown above the panel for the selected units. <i>to review</i> lists every unit with a decision that is not
-      sure, and a curation opens on it; <i>show</i> also lists one confidence or one tag. Your own decision on a unit
-      (a label, a merge, or <kbd>c</kbd> to confirm it as it is) replaces the agent's, and the unit leaves the list.</dd>
+      reason, shown above the panel for the selected units. <i>not sure</i> lists every unit with a decision that is
+      <i>likely</i> or <i>unsure</i>, and a curation opens on it; <i>show</i> also lists one confidence or one tag. Reviewing a
+      curation is curating it: what you leave stands, what you change is your decision.</dd>
     <dt>uncertain, few spikes, non-somatic</dt><dd>Bombcell's label differs between draws; under 500 spikes; a tag for an
       axonal-looking waveform that does not change the proposal.</dd>
   </dl>
@@ -238,7 +235,7 @@ const LABELS = ['good', 'mua', 'noise', 'unstable', 'few'];
 const WORDS = {non_soma: 'non-somatic', few: 'few spikes'};
 const SECTIONS = [['groups', 'Merge groups'], ['possible', 'Possible merges'], ['uncertain', 'Uncertain'], ['good', 'Bombcell proposes good'],
                   ['mua', 'Bombcell proposes mua'], ['non_soma', 'Bombcell proposes non-somatic'], ['noise', 'Bombcell proposes noise'], ['few', 'Few spikes (under 500)']];
-const ROW = 96, TILE_MIN = 270, TILE_H = 172, HEAD = 32, TEXT_W = 360, CHECK_W = 34, TILE_SITES = 3, DENSITY_SITES = 4, AXIS_H = 15, CAPTION = 22, MANY = 16, STRIP_H = 44;
+const ROW = 96, TILE_MIN = 270, TILE_H = 212, TILE_AMP_H = 40, HEAD = 32, TEXT_W = 360, CHECK_W = 34, TILE_SITES = 3, DENSITY_SITES = 4, AXIS_H = 15, CAPTION = 22, MANY = 16, STRIP_H = 44;
 // Bombcell's tests, in plain words (the presence limit comes from the session)
 const TESTS = {num_spikes: 'few spikes', num_negative_peaks: 'several troughs', num_positive_peaks: 'several peaks', peak_to_trough_duration: 'odd trough–peak width',
                peak_after_to_trough_ratio: 'large after-peak', exp_decay: 'no spatial decay', waveform_baseline_flatness: 'noisy baseline'};
@@ -520,18 +517,18 @@ function markOther() {
 }
 // How a curation groups and labels original units, in words: "257+827 good  |  1121 few spikes"
 const grouping = (unitOfOriginal, originals) => [...new Set(originals.map(m => unitOfOriginal.get(m)))].map(u => `${u.members.join('+')} ${u.label ? word(u.label) : 'no label'}`).join('  |  ');
-// Decisions an agent logged on a unit, each with its confidence and tags (AGENTS.md); those not sure are to review
+// Decisions an agent logged on a unit, each with its confidence and tags (AGENTS.md)
 const CONFIDENCE = ['sure', 'likely', 'unsure'];
-const toReview = u => u.notes.some(n => n.confidence === 'unsure' || n.confidence === 'likely');
+const notSure = u => u.notes.some(n => n.confidence === 'unsure' || n.confidence === 'likely');
 const unlikeComparison = u => u.other !== null && u.other !== (u.label || 'no label');
-// Whether a unit is listed under a "show" choice: all, to review, a confidence, a tag, or what differs from the comparison
-const listedBy = (u, choice) => choice === 'all' || (choice === 'review' ? toReview(u) : choice === 'differs' ? unlikeComparison(u)
+// Whether a unit is listed under a "show" choice: all, not sure, a confidence, a tag, or what differs from the comparison
+const listedBy = (u, choice) => choice === 'all' || (choice === 'review' ? notSure(u) : choice === 'differs' ? unlikeComparison(u)
   : u.notes.some(n => choice === `confidence:${n.confidence}` || (n.tags || []).some(t => choice === `tag:${t}`)));
 // A filter keeps the original units it matched when chosen (or when the sort opened), so a unit decided under it stays
 // in view, with its new decision, until the filter is chosen again
 const wanted = u => S.show === 'all' || u.members.some(m => S.listed.has(m));
 function listNow() { S.listed = new Set(S.units.filter(u => listedBy(u, S.show)).flatMap(u => u.members)); }
-// The choices of "show" with how many units each lists, only those that list any; a sort opens on what is to review
+// The choices of "show" with how many units each lists, only those that list any; a sort opens on what is not sure
 function showChoices() {
   const count = choice => S.units.filter(u => listedBy(u, choice)).length;
   const option = (choice, text) => new Option(`${text} · ${count(choice)}`, choice);
@@ -539,7 +536,7 @@ function showChoices() {
   const tags = [...new Set(S.units.flatMap(u => u.notes.flatMap(n => n.tags || [])))].sort();
   const group = (label, options) => options.length ? [Object.assign(document.createElement('optgroup'), {label})].map(g => (g.append(...options), g)) : [];
   const menu = document.getElementById('show');
-  menu.replaceChildren(new Option('all units', 'all'), ...(count('review') ? [option('review', 'to review')] : []),
+  menu.replaceChildren(new Option('all units', 'all'), ...(count('review') ? [option('review', 'not sure')] : []),
     ...group('agent confidence', levels.map(c => option(`confidence:${c}`, c))), ...group('agent tag', tags.map(t => option(`tag:${t}`, t))),
     ...(S.otherOf ? [option('differs', `differs from ${S.compare}`)] : []));
   const values = [...menu.options].map(o => o.value);
@@ -577,7 +574,6 @@ function drawAgent() {
   const card = document.getElementById('agent');
   card.replaceChildren(...lines, ...compared);
   card.style.display = lines.length || compared.length ? 'block' : 'none';
-  document.getElementById('confirm').style.display = chosen.some(toReview) ? '' : 'none';
 }
 async function applyTable(table, touched) {
   S.partners.clear(); S.shared.clear();
@@ -908,9 +904,7 @@ function buildLines() {
   const flagged = S.units.filter(u => u.flagged).length;
   const parts = [[open('groups'), 'groups', 'data-section="groups"'], [open('possible'), 'pairs', 'data-section="possible"'], [units, 'units', 'data-units="1"']].filter(([n]) => n)
     .map(([n, name, link]) => `<a ${link}><b>${n.toLocaleString()}</b> ${name}</a>`).concat(flagged ? [`<a data-flagged="1">flagged <b>${flagged}</b></a>`] : []);
-  const review = S.units.filter(toReview).length;
-  const all = parts.concat(review ? [S.show === 'review' ? `<b>${review.toLocaleString()}</b> agent decisions` : `<a data-review="1"><b>${review.toLocaleString()}</b> agent decisions</a>`] : []);
-  document.getElementById('left').innerHTML = all.length ? 'to review: ' + all.join(' · ') : '<b>nothing left to review — ready to export</b>';
+  document.getElementById('left').innerHTML = parts.length ? 'to review: ' + parts.join(' · ') : '<b>nothing left to review — ready to export</b>';
 }
 // Focus is kept as a unit id, so it survives rebuilding the list; a focus that a decision hid (remaining only) is the
 // line now at its place
@@ -1458,7 +1452,7 @@ function namedValues(ctx, cells, x, y) {
 }
 // A tile. Line 1: id, label or proposal (where it is not the section's), tags, spikes and µV at the right. Line 2: foreign
 // %, KS ratio, and short ISI only over its threshold. The peak site and its two neighbours, each on its own scale, and
-// the autocorrelogram (lag ticks in a section's first row).
+// the autocorrelogram (lag ticks in a section's first row); under them the amplitude of its sampled spikes over the session.
 function drawTile(ctx, u, x, h, axis) {
   const w = S.tileW - 2, top = 52, right = x + w - 10;
   shade(ctx, u, x, 0, w, h - 2, [w, top - 4]);
@@ -1475,9 +1469,10 @@ function drawTile(ctx, u, x, h, axis) {
     text(ctx, size, Math.max(right, cx + ctx.measureText(size).width), 20, '13px system-ui', T.text2, 'right');
     namedValues(ctx, untested(u) ? [['too few spikes to test', '', false]] : measures(u).filter(([name, , alarm]) => name !== 'short ISI' || alarm), x + 14, 42);
   });
-  const waveW = (S.tileW - 30) * 0.55, plotH = S.tileH - top - 10, acg = hzOf(autocorrelogram(u), spikeTrain(u).length);
+  const waveW = (S.tileW - 30) * 0.55, plotH = S.tileH - top - 10 - TILE_AMP_H, acg = hzOf(autocorrelogram(u), spikeTrain(u).length);
   drawWaveforms(ctx, [u], [T.trace], x + 10, top, waveW, plotH + 2, {sites: TILE_SITES, clip: true});
   drawBars(ctx, acg, T.bars, x + 18 + waveW, top + 2, S.tileW - 36 - waveW, plotH - 2, {ticks: axis ? LAG_TICKS : null});
+  drawAmplitude(ctx, [u], [T.trace], x + 10, top + plotH + 4 + (axis ? AXIS_H : 0), S.tileW - 28, TILE_AMP_H, {sets: amplitudeSets([u])});
 }
 // Units a section header's click selects: those of its lines (in the remaining view, the units left)
 const sectionUnits = section => S.lines.filter(l => l.section === section && l.type !== 'header').flatMap(l => l.units);
@@ -2414,18 +2409,11 @@ async function key(k, sel) {
     if (!S.floorDraft || S.floorDraft.unit !== u.unit) { compareBox.scrollTop = S.sectionY.floor; return status('click in the plot to set the floor', false, true); }
     return act({kind: 'floor', unit: u.unit, floor: S.floorDraft.floor});
   }
-  if (!['F', 'M', 'U', 'g', 'm', 'n', 'u', 'f', 'Backspace', 'a', 'c'].includes(k)) return;
+  if (!['F', 'M', 'U', 'g', 'm', 'n', 'u', 'f', 'Backspace', 'a'].includes(k)) return;
 
   // Decisions need their target on screen
   if (k !== 'a' && sel.length && focusShown() && !onScreen(line)) { scrollToFocus(); return status('the selection was off screen — it is shown now; press the key again', false, true); }
   if (k === 'F') return sel.length ? act({kind: 'flag', units: sel}) : status('Flag: click a unit first');
-  // Confirm: the agents' decisions on the selected units made again as yours, so they leave what is to review
-  if (k === 'c') {
-    const mine = sel.filter(id => toReview(unitOf(id)));
-    if (!mine.length) return status('Confirm: select a unit with an agent decision to review');
-    if (await act({kind: 'label', labels: Object.fromEntries(mine.map(id => [id, unitOf(id).label]))})) status(`confirmed ${mine.join(', ')}`);
-    return;
-  }
   if (k === 'U') return sel.length === 1 && unitOf(sel[0]).members.length > 1 ? unmerge(sel[0]) : status('Unmerge: select one merged unit first');
   if (k === 'M') {
     if (sel.length < 2) return status('Merge: select two or more units (click a merge group, or ctrl+click units)');
@@ -2608,7 +2596,6 @@ document.getElementById('left').addEventListener('click', e => {
   enqueue(() => {
     const busy = new Set(S.groups.filter(openGroup).flatMap(g => g.units));
     if (link.dataset.flagged) return show([S.units.find(u => u.flagged).unit]);
-    if (link.dataset.review) { S.show = 'review'; listNow(); showChoices(); buildLines(); assignColors(); drawAll(); return; }
     if (link.dataset.units) return show([S.lines.flatMap(l => l.type === 'header' ? [] : l.units).find(u => !u.label && !busy.has(u.unit)).unit]);
     const index = S.lines.findIndex(l => l.type === 'group' && l.group.section === link.dataset.section && openGroup(l.group));
     if (index < 0) return status('that section is only in the sectioned list (untick depth order)');
