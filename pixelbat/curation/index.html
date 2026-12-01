@@ -118,7 +118,7 @@
       <button data-key="n" class="label" data-label="noise" title="Label noise (n)">noise<span class="k"> n</span></button>
       <button data-key="u" class="label" data-label="unstable" title="Label unstable (u)">unstable<span class="k"> u</span></button>
       <button data-key="f" class="label" data-label="few" title="Label few spikes (f)">few<span class="k"> f</span></button>
-      <span class="fill"></span><button data-key="z" title="Undo the last decision (z)">Undo<span class="k"> z</span></button>
+      <span class="fill"></span><button data-key="z" title="Undo the last decision (z or Ctrl+Z)">Undo<span class="k"> z</span></button>
     </div>
     <div id="agent"></div>
     <div id="compareBox"><div id="sections"></div></div>
@@ -168,7 +168,6 @@
       <tr><td>show</td><td>spikes on position are hidden for every new selection, so spatial firing cannot decide merges or labels; the show button (confirmed once) reveals them for artefact checks</td></tr>
       <tr><td><kbd>s</kbd></td><td>add the 3 most similar units for reference</td></tr>
       <tr><td><kbd>p</kbd></td><td>add the best partner within 100 µm</td></tr>
-      <tr><td><kbd>v</kbd></td><td>view a merged unit's parts as if unmerged, with their evidence (nothing is recorded); <kbd>v</kbd> again goes back</td></tr>
       <tr><td><kbd>Space</kbd> shift+<kbd>Space</kbd></td><td>page the panel down, up</td></tr>
       <tr><td><kbd>?</kbd></td><td>this help (Esc or a click closes it)</td></tr>
     </table>
@@ -180,7 +179,7 @@
       <tr><td><kbd>a</kbd></td><td>accept the tiles on screen as proposed</td></tr>
       <tr><td><kbd>t</kbd> shift+<kbd>T</kbd></td><td>apply, remove an amplitude floor</td></tr>
       <tr><td>shift+<kbd>F</kbd></td><td>flag or unflag (not exported)</td></tr>
-      <tr><td><kbd>z</kbd></td><td>undo the last decision</td></tr>
+      <tr><td><kbd>z</kbd> Ctrl+<kbd>Z</kbd></td><td>undo the last decision</td></tr>
     </table>
   </div>
   <h3>Words, in panel order</h3>
@@ -469,7 +468,7 @@ async function openSession(name, curation) {
     else if (!S.tableDone) step('stepTable', `unit table: computing · ${seconds()}`, 'now');
   }, 250);
   S.tableDone = false;
-  S.loading = true; S.sel = []; S.chosen = new Set(); S.ref = []; S.units = []; S.preview = null; S.previewed = new Set();
+  S.loading = true; S.sel = []; S.chosen = new Set(); S.ref = []; S.units = [];
   S.firstPairs = null; S.done = null;
   for (const cache of [S.trains, S.pairs, S.ks, S.paths, S.mapBoxes, S.traces, S.traceAsks, S.ratemaps, S.amps, S.sortedAmps, S.partners, S.footprints, S.footprintAsks, S.waveforms, S.shared]) cache.clear();
   document.getElementById('session').value = name;
@@ -533,13 +532,13 @@ const noteListed = (n, choice) => choice === 'review' ? n.confidence === 'unsure
 const listedBy = (u, choice) => choice === 'all' || (choice === 'differs' ? unlikeComparison(u) : u.notes.some(n => noteListed(n, choice)));
 // A filter keeps the original units it matched when chosen (or when the sort opened), so a unit decided under it stays
 // in view, with its new decision, until the filter is chosen again
-const wanted = u => S.show === 'all' || u.members.some(m => S.listed.has(m) || S.previewed.has(m));
+const wanted = u => S.show === 'all' || u.members.some(m => S.listed.has(m));
 // A merge group or pair is listed for its own grouping decision, followed by original units so it stays listed when its
-// units are merged, unmerged or previewed: a listed merge whose original units the group holds (in a proposed merge
+// units are merged or unmerged: a listed merge whose original units the group holds (in a proposed merge
 // group, or split over two or more of its units, as its parts are), or a listed keep-apart of which the group holds two
 // or more of the units kept apart. A unit listed only for its label is a tile
 const holders = (g, set) => g.units.filter(id => unitOf(id).members.some(m => set.has(m))).length;
-const groupWanted = g => S.show === 'all' || g.units.some(id => unitOf(id).members.some(m => S.previewed.has(m))) || (S.show === 'differs' ? g.units.map(unitOf).some(wanted)
+const groupWanted = g => S.show === 'all' || (S.show === 'differs' ? g.units.map(unitOf).some(wanted)
   : S.groupings.some(d => d.merged ? holders(g, d.merged) >= 2 || (holders(g, d.merged) === 1 && g.section === 'groups')
     : d.apart.filter(set => holders(g, set) > 0).length >= 2));
 function listNow() {
@@ -636,7 +635,6 @@ async function applyTable(table, touched) {
 }
 // One decision: the server saves it only if this page is up to date, and answers with the new table
 async function act(event) {
-  if (S.preview !== null) return status(`previewing the parts of ${S.preview}: press v to go back before deciding`, true, true), null;
   status('saving…');
   S.decided = performance.now();
   const response = await fetch('/', {method: 'POST', body: JSON.stringify({...event, sort: S.name, curation: S.curation, user: S.user, version: S.version})});
@@ -644,25 +642,6 @@ async function act(event) {
   if (answer.table || response.ok) await applyTable(answer.table || answer, response.ok && ['label', 'flag', 'keep', 'undo'].includes(event.kind) ? answer.touched : undefined);
   status(response.ok ? answer.done : answer.error, !response.ok);
   return response.ok ? answer : null;
-}
-// The parts of a merged unit shown in place as if it were unmerged, with their evidence; nothing is recorded, and v
-// again shows the curation as it is
-async function previewParts() {
-  if (S.preview !== null) {
-    const merged = S.preview;
-    S.preview = null; S.previewed = new Set();
-    await applyTable(await getJSON(`/table?${about(S.name)}`));
-    show([merged]);
-    return status('the curation as it is');
-  }
-  const u = unitOf(S.focusUnit);
-  if (!u || u.members.length < 2) return status('Parts: select a merged unit first');
-  const before = new Set(S.units.map(x => x.unit));
-  // The parts are shown whatever the list shows
-  S.preview = u.unit; S.previewed = new Set(u.members);
-  await applyTable(await getJSON(`/table?${about(S.name)}&unmerge=${u.unit}`));
-  show(S.units.filter(x => !before.has(x.unit)).map(x => x.unit));
-  status(`parts of ${u.unit} as if unmerged (nothing is recorded) — v goes back`, false, true);
 }
 // Select the units a decision touched and bring them on screen
 function show(ids) { const here = ids.filter(id => S.byId.has(id)); S.panelItem = null; if (here.length) { select(here, here[0]); scrollToFocus(); } }
@@ -2399,7 +2378,6 @@ async function key(k, sel) {
   if (k === '0') { S.gain = 1; remember('gain', S.gain); return drawPanel(['waveforms']); }
   if (k === 'o') { if (S.view === 'density') return status('density is always side by side'); if (S.sel.length + S.ref.length > 4) return status('more than 4 units are always side by side'); S.overlay[S.view] = !S.overlay[S.view]; return drawPanel(['waveforms']); }
   if (k === '-' || k === '=' || k === '+') { S.gain = Math.min(8, Math.max(0.25, S.gain * (k === '-' ? 1 / 1.3 : 1.3))); remember('gain', S.gain); return drawPanel(['waveforms']); }
-  if (k === 'v') return previewParts();
   if (k === 'b') { S.posBlack = !S.posBlack; remember('posBlack', S.posBlack ? '1' : ''); return drawPanel(['positions']); }
   if (k === '.' || k === ',') {
     if (S.rate) return status(', . step the dots view (r)');
@@ -2597,6 +2575,9 @@ list.addEventListener('click', e => {
   });
 });
 document.addEventListener('keydown', e => {
+  // Ctrl+Z (Cmd+Z) undoes the last decision, as z does, outside text boxes and the open dialog
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyZ' && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)
+      && document.getElementById('opener').style.display !== 'flex') { e.preventDefault(); return press('z'); }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const help = document.getElementById('help'), box = document.getElementById('goto'), opener = document.getElementById('opener');
   // The open dialog takes the keys: Enter opens the typed folder, Esc closes it
