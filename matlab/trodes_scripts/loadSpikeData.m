@@ -41,7 +41,7 @@ if(exist(fullfile(path_to_recording_dir, kilosort_out_folder_name, 'cluster_info
         
         % Convert raw sample numbers by dividing by clockrate
         timeData = loadTrodesTimestamps(path_to_recording_dir);
-        sp_times = sp_times(sp_times <= length(timeData.sample_timestamps_usec));
+        sp_times = sp_times(sp_times <= length(timeData.sample_timestamps_usec)) +1;
         sp_unit = sp_unit(sp_times <= length(timeData.sample_timestamps_usec));
         local_spike_times_usec = timeData.sample_timestamps_usec(sp_times);
 
