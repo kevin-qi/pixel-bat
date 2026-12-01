@@ -222,7 +222,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({'error': f'no curation {query["curation"][0]!r} in this sort'}, 404)
         if parts[0] == 'table':
             progress[data['sort']] = 'unit table'
-            self.send_json(self.table(data, read_log(log)))
+            # The parts of a merged unit previewed as if it were unmerged: nothing is recorded
+            preview = [{'kind': 'unmerge', 'unit': int(query['unmerge'][0])}] if 'unmerge' in query else []
+            self.send_json(self.table(data, read_log(log) + preview))
             # Once the first table is out, the pair evidence of every unit is computed ahead of the page asking
             if 'filling' not in data:
                 data['filling'] = threading.Thread(target=fill_partners, args=(data, log), daemon=True)

@@ -57,7 +57,9 @@ The app starts on its Open dialog (later: **Open…**), three panes. Left: favou
 folder listed in the middle) and the recent sorts on the machine. Middle: the folders of the path at the top (type or
 paste one, Enter); a click enters a folder, and on a sort folder (marked) selects it. Right: the selected sort's
 curations, each with its number of decisions, who made them and when it last changed, the latest selected, and **New
-curation** (named `curation_<yymmdd>` unless you type another name). **Open**, Enter or a double click opens the
+curation**, named on the line below: the name last used for a new curation in this browser (a batch name, e.g.
+`manual_261201`, kept for every sort), at first `curation_<yymmdd>`. A sort that already has a curation of that name
+has it selected, so opening continues it. **Open**, Enter or a double click opens the
 selected curation; a sort without curations opens a new one. **Duplicate** opens a copy of the selected curation under
 the name typed. A sort has any number of curations, made by a person or by a program, all in the same format. A sort not yet prepared shows the command that prepares it.
 The address bar holds the open sort and curation (`?sort=/path&curation=name`), so a link or bookmark reopens them.

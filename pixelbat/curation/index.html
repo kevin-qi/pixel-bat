@@ -168,6 +168,7 @@
       <tr><td>show</td><td>spikes on position are hidden for every new selection, so spatial firing cannot decide merges or labels; the show button (confirmed once) reveals them for artefact checks</td></tr>
       <tr><td><kbd>s</kbd></td><td>add the 3 most similar units for reference</td></tr>
       <tr><td><kbd>p</kbd></td><td>add the best partner within 100 µm</td></tr>
+      <tr><td><kbd>v</kbd></td><td>view a merged unit's parts as if unmerged, with their evidence (nothing is recorded); <kbd>v</kbd> again goes back</td></tr>
       <tr><td><kbd>Space</kbd> shift+<kbd>Space</kbd></td><td>page the panel down, up</td></tr>
       <tr><td><kbd>?</kbd></td><td>this help (Esc or a click closes it)</td></tr>
     </table>
@@ -411,8 +412,11 @@ function pickSort(sort, isPrepared) {
     document.getElementById('curationList').replaceChildren();
     if (!sort || !isPrepared) return;
     const answer = await getJSON(`/curations?sort=${encodeURIComponent(sort)}`), listed = [...answer.curations, {name: null}];
-    document.getElementById('newName').value = answer.new;
-    S.picked = {sort, curation: listed[0].name};
+    // The batch name: the name last used for a new curation, proposed on every sort; where the sort has a curation of
+    // that name, it is the one selected
+    const batch = recall('batch');
+    document.getElementById('newName').value = batch || answer.new;
+    S.picked = {sort, curation: listed.some(c => c.name === batch) ? batch : listed[0].name};
     const rows = listed.map(c => {
       const row = document.createElement('div'), name = document.createElement('span'), detail = document.createElement('span');
       row.className = 'entry'; name.textContent = c.name || 'New curation'; detail.className = 'dim';
@@ -438,6 +442,7 @@ async function openPicked(copy) {
     const response = await fetch('/curation', {method: 'POST', body: JSON.stringify({sort, name: document.getElementById('newName').value.trim(), ...(copy ? {copy} : {})})}), made = await response.json();
     if (!response.ok) { document.getElementById('folderNote').textContent = made.error; return; }
     curation = made.name;
+    remember('batch', curation);
   }
   document.getElementById('opener').style.display = 'none';
   history.replaceState(null, '', `?sort=${encodeURIComponent(sort)}&curation=${encodeURIComponent(curation)}`);
@@ -449,7 +454,7 @@ function step(id, text, state) { const e = document.getElementById(id); e.textCo
 async function openSession(name, curation) {
   const t0 = performance.now(), seconds = () => `${((performance.now() - t0) / 1000).toFixed(1)} s`, asked = `sort=${encodeURIComponent(name)}&curation=${encodeURIComponent(curation)}`;
   S.curation = curation; document.getElementById('curationName').textContent = ' ' + curation;
-  S.otherOf = null; S.show = 'opening'; S.listed = new Set();
+  S.otherOf = null; S.show = 'opening'; S.listed = new Set(); S.groupings = [];
   getJSON(`/curations?sort=${encodeURIComponent(name)}`).then(answer => document.getElementById('compare').replaceChildren(
     new Option('compare with…', ''), ...answer.curations.filter(c => c.name !== curation).map(c => new Option(c.name, c.name))));
   document.getElementById('loadingName').textContent = `${shortName(name)} · ${curation}`;
@@ -464,7 +469,7 @@ async function openSession(name, curation) {
     else if (!S.tableDone) step('stepTable', `unit table: computing · ${seconds()}`, 'now');
   }, 250);
   S.tableDone = false;
-  S.loading = true; S.sel = []; S.chosen = new Set(); S.ref = []; S.units = [];
+  S.loading = true; S.sel = []; S.chosen = new Set(); S.ref = []; S.units = []; S.preview = null;
   S.firstPairs = null; S.done = null;
   for (const cache of [S.trains, S.pairs, S.ks, S.paths, S.mapBoxes, S.traces, S.traceAsks, S.ratemaps, S.amps, S.sortedAmps, S.partners, S.footprints, S.footprintAsks, S.waveforms, S.shared]) cache.clear();
   document.getElementById('session').value = name;
@@ -521,13 +526,22 @@ const grouping = (unitOfOriginal, originals) => [...new Set(originals.map(m => u
 const CONFIDENCE = ['sure', 'likely', 'unsure'];
 const notSure = u => u.notes.some(n => n.confidence === 'unsure' || n.confidence === 'likely');
 const unlikeComparison = u => u.other !== null && u.other !== (u.label || 'no label');
+// Whether a decision is listed under a "show" choice: not sure, a confidence or a tag
+const noteListed = (n, choice) => choice === 'review' ? n.confidence === 'unsure' || n.confidence === 'likely'
+  : choice === `confidence:${n.confidence}` || (n.tags || []).some(t => choice === `tag:${t}`);
 // Whether a unit is listed under a "show" choice: all, not sure, a confidence, a tag, or what differs from the comparison
-const listedBy = (u, choice) => choice === 'all' || (choice === 'review' ? notSure(u) : choice === 'differs' ? unlikeComparison(u)
-  : u.notes.some(n => choice === `confidence:${n.confidence}` || (n.tags || []).some(t => choice === `tag:${t}`)));
+const listedBy = (u, choice) => choice === 'all' || (choice === 'differs' ? unlikeComparison(u) : u.notes.some(n => noteListed(n, choice)));
 // A filter keeps the original units it matched when chosen (or when the sort opened), so a unit decided under it stays
 // in view, with its new decision, until the filter is chosen again
 const wanted = u => S.show === 'all' || u.members.some(m => S.listed.has(m));
-function listNow() { S.listed = new Set(S.units.filter(u => listedBy(u, S.show)).flatMap(u => u.members)); }
+// A merge group or pair is listed for its own grouping decision: a listed merge of one of its units (a proposed merge
+// group), or a listed keep-apart of two or more of its units; a unit listed only for its label is a tile
+const groupWanted = g => S.show === 'all' || (S.show === 'differs' ? g.units.map(unitOf).some(wanted)
+  : S.groupings.some(d => d.merged === undefined ? d.apart.filter(id => g.units.includes(id)).length >= 2 : g.section === 'groups' && g.units.includes(d.merged)));
+function listNow() {
+  S.listed = new Set(S.units.filter(u => listedBy(u, S.show)).flatMap(u => u.members));
+  S.groupings = S.units.flatMap(u => u.notes.filter(n => n.kind !== 'label' && noteListed(n, S.show)).map(n => n.kind === 'merge' ? {merged: u.unit} : {apart: n.units}));
+}
 // The choices of "show" with how many units each lists, only those that list any; a sort opens on what is not sure
 function showChoices() {
   const count = choice => S.units.filter(u => listedBy(u, choice)).length;
@@ -616,6 +630,7 @@ async function applyTable(table, touched) {
 }
 // One decision: the server saves it only if this page is up to date, and answers with the new table
 async function act(event) {
+  if (S.preview !== null) return status(`previewing the parts of ${S.preview}: press v to go back before deciding`, true, true), null;
   status('saving…');
   S.decided = performance.now();
   const response = await fetch('/', {method: 'POST', body: JSON.stringify({...event, sort: S.name, curation: S.curation, user: S.user, version: S.version})});
@@ -623,6 +638,24 @@ async function act(event) {
   if (answer.table || response.ok) await applyTable(answer.table || answer, response.ok && ['label', 'flag', 'keep', 'undo'].includes(event.kind) ? answer.touched : undefined);
   status(response.ok ? answer.done : answer.error, !response.ok);
   return response.ok ? answer : null;
+}
+// The parts of a merged unit shown in place as if it were unmerged, with their evidence; nothing is recorded, and v
+// again shows the curation as it is
+async function previewParts() {
+  if (S.preview !== null) {
+    const merged = S.preview;
+    S.preview = null;
+    await applyTable(await getJSON(`/table?${about(S.name)}`));
+    show([merged]);
+    return status('the curation as it is');
+  }
+  const u = unitOf(S.focusUnit);
+  if (!u || u.members.length < 2) return status('Parts: select a merged unit first');
+  const before = new Set(S.units.map(x => x.unit));
+  S.preview = u.unit;
+  await applyTable(await getJSON(`/table?${about(S.name)}&unmerge=${u.unit}`));
+  show(S.units.filter(x => !before.has(x.unit)).map(x => x.unit));
+  status(`parts of ${u.unit} as if unmerged (nothing is recorded) — v goes back`, false, true);
 }
 // Select the units a decision touched and bring them on screen
 function show(ids) { const here = ids.filter(id => S.byId.has(id)); S.panelItem = null; if (here.length) { select(here, here[0]); scrollToFocus(); } }
@@ -868,7 +901,7 @@ function buildLines() {
       lines.push({type: 'header', section, units: [], h: HEAD, title, count: S.show === 'all' ? count : '', accept: S.show === 'all' && !['groups', 'possible', 'uncertain', 'non_soma'].includes(section)});
       // A group's header: its units and the decision strip in four cells over the plot columns (up to three lines each,
       // two when wide), then the scales its rows share; a possible pair kept apart is its header alone
-      if (section === 'groups' || section === 'possible') for (const g of groups.filter(g => (!S.remaining || !S.done.groups.has(g.units.join('+'))) && g.units.map(unitOf).some(wanted))) {
+      if (section === 'groups' || section === 'possible') for (const g of groups.filter(g => (!S.remaining || !S.done.groups.has(g.units.join('+'))) && groupWanted(g))) {
         // TODO only: a decided group shows only its units still to label
         const units = g.units.map(unitOf).filter(u => !S.remaining || openGroup(g) || !S.done.units.has(u.unit)), collapsed = section === 'possible' && g.kept && S.show === 'all';
         const title = g.units.length === 1 ? `${units[0].members.join(' + ')} → ${units[0].unit}` : g.units.join(' + ');
@@ -2353,6 +2386,7 @@ async function key(k, sel) {
   if (k === '0') { S.gain = 1; remember('gain', S.gain); return drawPanel(['waveforms']); }
   if (k === 'o') { if (S.view === 'density') return status('density is always side by side'); if (S.sel.length + S.ref.length > 4) return status('more than 4 units are always side by side'); S.overlay[S.view] = !S.overlay[S.view]; return drawPanel(['waveforms']); }
   if (k === '-' || k === '=' || k === '+') { S.gain = Math.min(8, Math.max(0.25, S.gain * (k === '-' ? 1 / 1.3 : 1.3))); remember('gain', S.gain); return drawPanel(['waveforms']); }
+  if (k === 'v') return previewParts();
   if (k === 'b') { S.posBlack = !S.posBlack; remember('posBlack', S.posBlack ? '1' : ''); return drawPanel(['positions']); }
   if (k === '.' || k === ',') {
     if (S.rate) return status(', . step the dots view (r)');
