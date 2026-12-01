@@ -469,7 +469,7 @@ async function openSession(name, curation) {
     else if (!S.tableDone) step('stepTable', `unit table: computing · ${seconds()}`, 'now');
   }, 250);
   S.tableDone = false;
-  S.loading = true; S.sel = []; S.chosen = new Set(); S.ref = []; S.units = []; S.preview = null;
+  S.loading = true; S.sel = []; S.chosen = new Set(); S.ref = []; S.units = []; S.preview = null; S.previewed = new Set();
   S.firstPairs = null; S.done = null;
   for (const cache of [S.trains, S.pairs, S.ks, S.paths, S.mapBoxes, S.traces, S.traceAsks, S.ratemaps, S.amps, S.sortedAmps, S.partners, S.footprints, S.footprintAsks, S.waveforms, S.shared]) cache.clear();
   document.getElementById('session').value = name;
@@ -533,14 +533,20 @@ const noteListed = (n, choice) => choice === 'review' ? n.confidence === 'unsure
 const listedBy = (u, choice) => choice === 'all' || (choice === 'differs' ? unlikeComparison(u) : u.notes.some(n => noteListed(n, choice)));
 // A filter keeps the original units it matched when chosen (or when the sort opened), so a unit decided under it stays
 // in view, with its new decision, until the filter is chosen again
-const wanted = u => S.show === 'all' || u.members.some(m => S.listed.has(m));
-// A merge group or pair is listed for its own grouping decision: a listed merge of one of its units (a proposed merge
-// group), or a listed keep-apart of two or more of its units; a unit listed only for its label is a tile
-const groupWanted = g => S.show === 'all' || (S.show === 'differs' ? g.units.map(unitOf).some(wanted)
-  : S.groupings.some(d => d.merged === undefined ? d.apart.filter(id => g.units.includes(id)).length >= 2 : g.section === 'groups' && g.units.includes(d.merged)));
+const wanted = u => S.show === 'all' || u.members.some(m => S.listed.has(m) || S.previewed.has(m));
+// A merge group or pair is listed for its own grouping decision, followed by original units so it stays listed when its
+// units are merged, unmerged or previewed: a listed merge whose original units the group holds (in a proposed merge
+// group, or split over two or more of its units, as its parts are), or a listed keep-apart of which the group holds two
+// or more of the units kept apart. A unit listed only for its label is a tile
+const holders = (g, set) => g.units.filter(id => unitOf(id).members.some(m => set.has(m))).length;
+const groupWanted = g => S.show === 'all' || g.units.some(id => unitOf(id).members.some(m => S.previewed.has(m))) || (S.show === 'differs' ? g.units.map(unitOf).some(wanted)
+  : S.groupings.some(d => d.merged ? holders(g, d.merged) >= 2 || (holders(g, d.merged) === 1 && g.section === 'groups')
+    : d.apart.filter(set => holders(g, set) > 0).length >= 2));
 function listNow() {
   S.listed = new Set(S.units.filter(u => listedBy(u, S.show)).flatMap(u => u.members));
-  S.groupings = S.units.flatMap(u => u.notes.filter(n => n.kind !== 'label' && noteListed(n, S.show)).map(n => n.kind === 'merge' ? {merged: u.unit} : {apart: n.units}));
+  // Each listed grouping by original units: a merge, the merged unit's; a keep-apart, those of each unit kept apart
+  S.groupings = S.units.flatMap(u => u.notes.filter(n => n.kind !== 'label' && noteListed(n, S.show))
+    .map(n => n.kind === 'merge' ? {merged: new Set(u.members)} : {apart: n.units.filter(id => S.byId.has(id)).map(id => new Set(unitOf(id).members))}));
 }
 // The choices of "show" with how many units each lists, only those that list any; a sort opens on what is not sure
 function showChoices() {
@@ -644,7 +650,7 @@ async function act(event) {
 async function previewParts() {
   if (S.preview !== null) {
     const merged = S.preview;
-    S.preview = null;
+    S.preview = null; S.previewed = new Set();
     await applyTable(await getJSON(`/table?${about(S.name)}`));
     show([merged]);
     return status('the curation as it is');
@@ -652,7 +658,8 @@ async function previewParts() {
   const u = unitOf(S.focusUnit);
   if (!u || u.members.length < 2) return status('Parts: select a merged unit first');
   const before = new Set(S.units.map(x => x.unit));
-  S.preview = u.unit;
+  // The parts are shown whatever the list shows
+  S.preview = u.unit; S.previewed = new Set(u.members);
   await applyTable(await getJSON(`/table?${about(S.name)}&unmerge=${u.unit}`));
   show(S.units.filter(x => !before.has(x.unit)).map(x => x.unit));
   status(`parts of ${u.unit} as if unmerged (nothing is recorded) — v goes back`, false, true);
@@ -917,6 +924,12 @@ function buildLines() {
       else if (section === 'uncertain') members.filter(shown).forEach((u, k) => lines.push({type: 'unit', section, units: [u], h: ROW + (k === 0 ? AXIS_H : 0), axis: k === 0}));
       else {
         const tiles = members.filter(u => shown(u) && (S.show === 'all' || !inGroups.has(u.unit)));
+        for (let i = 0; i < tiles.length; i += perLine) lines.push({type: 'tiles', section, units: tiles.slice(i, i + perLine), h: S.tileH + (i ? 0 : AXIS_H), axis: !i});
+      }
+      // Filtered: units of merge groups and pairs listed for their label, in no group listed, are tiles
+      if (S.show !== 'all' && (section === 'groups' || section === 'possible')) {
+        const inRows = new Set(lines.slice(at).filter(l => l.type === 'group').flatMap(l => l.units.map(u => u.unit)));
+        const tiles = members.filter(u => shown(u) && !inRows.has(u.unit));
         for (let i = 0; i < tiles.length; i += perLine) lines.push({type: 'tiles', section, units: tiles.slice(i, i + perLine), h: S.tileH + (i ? 0 : AXIS_H), axis: !i});
       }
       // Filtered: a section with nothing listed is left out
