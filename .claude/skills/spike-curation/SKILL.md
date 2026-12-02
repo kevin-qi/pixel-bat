@@ -6,8 +6,9 @@ description: Curate Kilosort spike sorts with Claude agents - merge decisions an
 # Spike curation by agents
 
 Turns a prepared Kilosort sort into a finished curation: every proposed merge decided, every unit labelled, each
-decision carrying its reason. The result is one more curation of the sort (`<sort>/curation/logs/<name>.jsonl`),
-the same format a person makes in the curation app, so it is reviewed, amended and exported like any other.
+decision carrying its reason. The result is the sort's curation (`<sort>/curation/logs/<name>.jsonl`), the same
+format a person makes in the curation app, so it is reviewed, amended and exported like any other. A sort has one
+curation: others are kept in `<sort>/curation/backup/`.
 
 ## How it decides
 
@@ -63,9 +64,9 @@ A sort must be prepared first (`pixelbat-curate prepare SORT`; `curation/cache` 
     .claude/skills/spike-curation/scripts/curate.sh SORT CURATION OUT CAP
 
 - `SORT`: the Kilosort output folder.
-- `CURATION`: a new name, by convention `claude_<yymmdd>` (a second run the same day: `claude_<yymmdd>_2`). The
-  script refuses a name that exists. Never write into or replace an existing curation: other people's decisions and
-  recorded checksums depend on a curation only ever growing.
+- `CURATION`: its name, by convention `claude_<yymmdd>`. The script refuses a sort that already has a curation in
+  `curation/logs/`. Never write into, replace or move an existing curation yourself: which curation a sort keeps is
+  its owner's decision, and they move the old one (its log and `phy/<name>/` export) to `curation/backup/` first.
 - `OUT`: a results folder for this sort (replies, tokens, case reports). Ask the user where results go if the
   project does not say; in TwinBat it is `/mnt/pool2/scratch/KevinQi/TwinBat/llm_curation_v2/<session>_probe<N>`.
 - `CAP`: weighted tokens in millions beyond which no new pass starts (weighted = input + 1.25 cache writes + 0.1
@@ -81,9 +82,10 @@ to the user, and get their go for the rest.
 
 When a run ends, tell the user in plain words: units before and after, how many merged, the labels, how many items
 went to the fragment rule, the majority and the investigator, the weighted tokens, and where to look:
-- in the curation app, make a copy of the new curation and open it: it opens on "to review", every decision that is
-  not sure (`e` next, `c` confirms as it is, a label or merge replaces it); "show" also lists one confidence or one
-  tag (`possible oversplit`, `reviewers split`, the rule tags of `references/rules.md`);
+- in the curation app, open the new curation itself: it opens on "not sure", every decision that is not sure (`e`
+  next, `c` confirms as it is, a label or merge replaces it); "show" also lists one confidence or one tag
+  (`possible oversplit`, `reviewers split`, the rule tags of `references/rules.md`). The reviewer's decisions are
+  appended under their own name, so the agents' are still in the log;
 - the case reports of the hard cases: `OUT/pass*/cases/<item>/report.md`, with their figures.
 
 Against a manual curation of the same sort: `python scripts/compare.py SORT MANUAL_CURATION CURATION OUT` writes

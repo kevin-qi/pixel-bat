@@ -26,7 +26,7 @@ run="$sort $curation"
 if [ -f "$out/run.txt" ]; then
     [ "$(cat "$out/run.txt")" = "$run" ] || { echo "$out holds another run: $(cat "$out/run.txt")"; exit 1; }
 else
-    [ ! -e "$sort/curation/logs/$curation.jsonl" ] || { echo "the curation $curation exists: choose a new name"; exit 1; }
+    [ -z "$(ls -A "$sort/curation/logs" 2>/dev/null)" ] || { echo "$sort has a curation: its owner moves it to curation/backup/ first"; exit 1; }
     curl -s -f -X POST localhost:8796/curation -d "{\"sort\": \"$sort\", \"name\": \"$curation\"}" > /dev/null
     echo "$run" > "$out/run.txt"
 fi
