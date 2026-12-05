@@ -79,6 +79,9 @@ machine itself only). The app keeps the three sorts opened last, reading their l
   by the convention in `AGENTS.md`. To review one: make a copy of its curation in the Open dialog and open it; it opens
   on "not sure" (every decision that is likely or unsure). What you leave stands; change what is wrong with any label
   or merge, as when curating; "compare with…" the original lists what you changed.
+- Which units the list shows: "All" or "Undecided" (no label from anyone; a fresh curation opens on it), switched in
+  the bar or with `h`; when comparing, also "Differs from …". In a curation with agent decisions, the "Agent filter"
+  lists "not sure", one confidence or one tag. A unit stays listed after you decide it, until you choose again.
 
 ### 4. Export
 

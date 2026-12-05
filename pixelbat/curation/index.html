@@ -4,21 +4,34 @@
   body { --bg: #fff; --fg: #111; --fg2: #444; --line: #c8c8c8; --key: #f1f1f1; --on: #d5deea; --accent: #0072B2; }
   body.dark { --bg: #161616; --fg: #ececec; --fg2: #b8b8b8; --line: #444; --key: #2a2a2a; --on: #3a4658; --accent: #56B4E9; }
   html, body { margin: 0; height: 100%; font: 14px system-ui, sans-serif; background: var(--bg); color: var(--fg); }
-  #goto { font: inherit; height: 22px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; flex: 0 0 auto; }
-  select, button { font: inherit; background: var(--key); color: var(--fg); border: 1px solid var(--line); border-radius: 4px;
+  #goto { font: inherit; height: 30px; box-sizing: border-box; background: var(--key); color: var(--fg); border: 1px solid transparent; border-radius: 8px;
+          padding: 0 10px; flex: 0 0 auto; outline: none; } #goto:focus { border-color: var(--accent); background: var(--bg); }
+  select, button { font: inherit; background: var(--key); color: var(--fg); border: 1px solid var(--line); border-radius: 6px;
                    padding: 4px 8px; cursor: pointer; height: 30px; white-space: nowrap; flex: 0 0 auto; }
   button:hover { filter: brightness(0.93); }
   button:disabled { opacity: 0.4; cursor: default; }
-  #top { min-height: 40px; display: flex; align-items: center; gap: 4px 6px; padding: 2px 10px; border-bottom: 1px solid var(--line);
-         flex-wrap: wrap; box-sizing: border-box; }
-  #session { max-width: 300px; } #outcome { flex: 0 1 auto; white-space: nowrap; } #left { flex: 0 1 auto; white-space: nowrap; }
-  #outcome i { display: inline-block; width: 10px; height: 10px; margin: 0 3px 0 6px; vertical-align: -1px; }
-  #left { border-left: 1px solid var(--line); padding-left: 10px; } #left a { color: inherit; cursor: pointer; text-decoration: underline dotted; }
-  #top button, #top select, #top label { flex: 0 0 auto; }
-  #menu { position: relative; flex: 0 0 auto; } #menu summary { list-style: none; cursor: pointer; padding: 4px 8px; border: 1px solid var(--line);
-    border-radius: 4px; background: var(--key); height: 20px; } #menu summary::-webkit-details-marker { display: none; }
-  #menu div { position: absolute; right: 0; top: 34px; background: var(--bg); border: 1px solid var(--line); padding: 8px; display: flex;
-    flex-direction: column; gap: 6px; z-index: 6; box-shadow: 0 2px 12px #0005; }
+  #top { min-height: 48px; display: flex; align-items: center; gap: 6px 8px; padding: 6px 12px; border-bottom: 1px solid var(--line);
+         flex-wrap: wrap; box-sizing: border-box; font-size: 13px; }
+  #top button, #top select, #menu summary { height: 30px; box-sizing: border-box; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
+    color: var(--fg); padding: 0 12px; flex: 0 0 auto; }
+  #top button:hover, #top select:hover, #menu summary:hover { background: var(--key); filter: none; }
+  #top select { appearance: none; padding-right: 28px; background-repeat: no-repeat; background-position: right 10px center;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E"); }
+  #top .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; } #top .primary:hover { filter: brightness(1.08); background: var(--accent); }
+  #session { max-width: 300px; } #curationName { padding: 4px 10px; border-radius: 999px; background: var(--key); font-weight: 600; }
+  #outcome, #left { flex: 0 1 auto; white-space: nowrap; color: var(--fg2); } #outcome b, #left b { color: var(--fg); font-variant-numeric: tabular-nums; }
+  #outcome i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 4px 0 10px; vertical-align: 0; }
+  #left { border-left: 1px solid var(--line); padding-left: 12px; margin-right: auto; } #left a { color: inherit; cursor: pointer; text-decoration: underline dotted; }
+  .seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--key); flex: 0 0 auto; }
+  #top .seg button { height: 26px; border: none; border-radius: 8px; background: transparent; color: var(--fg2); padding: 0 10px; }
+  #top .seg button.on { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: 0 1px 3px #0003; }
+  .seg button b { margin-left: 5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #agentFilter, #compare { max-width: 240px; text-overflow: ellipsis; }
+  #top select.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+  #menu { position: relative; flex: 0 0 auto; } #menu summary { list-style: none; cursor: pointer; display: flex; align-items: center; }
+  #menu summary::-webkit-details-marker { display: none; }
+  #menu div { position: absolute; right: 0; top: 36px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px; display: flex;
+    flex-direction: column; gap: 6px; z-index: 6; box-shadow: 0 4px 20px #0004; }
   body { display: flex; flex-direction: column; }
   #main { display: flex; flex: 1; min-height: 0; }
   #listBox { flex: 1 1 45%; display: flex; flex-direction: column; min-width: 0; }
@@ -96,13 +109,14 @@
   kbd { border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; background: var(--key); font: 13px monospace; }
 </style></head><body>
 <div id="top">
-  <select id="session" title="Sorts opened on this machine"></select><button id="open" title="Open a sort folder">Open…</button><span id="curationName" class="dim" title="The curation open"></span>
-  <input id="goto" type="text" placeholder="unit… /" size="5" title="Type a unit number and press Enter; Shift+Enter adds it to the selection">
+  <select id="session" title="Sorts opened on this machine"></select><button id="open" title="Open a sort folder">Open…</button><span id="curationName" title="The curation open"></span>
+  <input id="goto" type="text" placeholder="Go to unit  /" size="10" title="Type a unit number and press Enter; Shift+Enter adds it to the selection">
   <span id="outcome"></span><span id="left"></span>
-  <label style="margin-right: auto" title="Show only what was still to decide when ticked; what you decide afterwards stays in view until you tick it again (h)"><input type="checkbox" id="remaining"> TODO only</label>
-  <select id="show" title="Which units and groups are listed"><option value="all">show all</option></select>
+  <div id="scope" class="seg" title="Units listed: all, or those without a label from anyone. A unit you decide stays listed until you choose again (h)">
+    <button data-show="all"></button><button data-show="undecided"></button><button data-show="differs"></button></div>
+  <select id="agentFilter" title="List only units whose agent decision has this confidence or tag. A unit you decide stays listed until you choose again"></select>
   <select id="compare" title="Another curation of this sort, whose labels are shown beside this one's"></select>
-  <button id="export" title="Export the curated sort as a Phy folder">Export</button><button id="helpButton" title="Keys and words (?)">?</button>
+  <button id="export" class="primary" title="Export the curated sort as a Phy folder">Export</button><button id="helpButton" title="Keys and words (?)">?</button>
   <details id="menu"><summary title="View settings">⋯</summary><div>
     <label><input type="checkbox" id="depth"> depth order</label>
     <button id="dark" title="Dark mode">◐ dark mode</button>
@@ -154,7 +168,7 @@
       <tr><td><kbd>j</kbd> <kbd>↓</kbd> <kbd>k</kbd> <kbd>↑</kbd></td><td>next, previous item</td></tr>
       <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>between tiles</td></tr>
       <tr><td><kbd>e</kbd></td><td>next undecided row, group or unit</td></tr>
-      <tr><td><kbd>h</kbd></td><td>TODO only: hide what is decided when ticked; your later decisions stay in view until you tick it again</td></tr>
+      <tr><td><kbd>h</kbd></td><td>list undecided units, or all; a unit decided since stays listed until you choose again</td></tr>
       <tr><td><kbd>/</kbd></td><td>go to a unit (shift+Enter adds it)</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>drop the reference units, or reselect the item</td></tr>
     </table>
@@ -469,7 +483,7 @@ async function openSession(name, curation) {
   }, 250);
   S.tableDone = false;
   S.loading = true; S.sel = []; S.chosen = new Set(); S.ref = []; S.units = [];
-  S.firstPairs = null; S.done = null;
+  S.firstPairs = null;
   for (const cache of [S.trains, S.pairs, S.ks, S.paths, S.mapBoxes, S.traces, S.traceAsks, S.ratemaps, S.amps, S.sortedAmps, S.partners, S.footprints, S.footprintAsks, S.waveforms, S.shared]) cache.clear();
   document.getElementById('session').value = name;
   S.name = name;
@@ -525,11 +539,13 @@ const grouping = (unitOfOriginal, originals) => [...new Set(originals.map(m => u
 const CONFIDENCE = ['sure', 'likely', 'unsure'];
 const notSure = u => u.notes.some(n => n.confidence === 'unsure' || n.confidence === 'likely');
 const unlikeComparison = u => u.other !== null && u.other !== (u.label || 'no label');
-// Whether a decision is listed under a "show" choice: not sure, a confidence or a tag
+// Whether a decision is listed under an agent filter: not sure, a confidence or a tag
 const noteListed = (n, choice) => choice === 'review' ? n.confidence === 'unsure' || n.confidence === 'likely'
   : choice === `confidence:${n.confidence}` || (n.tags || []).some(t => choice === `tag:${t}`);
-// Whether a unit is listed under a "show" choice: all, not sure, a confidence, a tag, or what differs from the comparison
-const listedBy = (u, choice) => choice === 'all' || (choice === 'differs' ? unlikeComparison(u) : u.notes.some(n => noteListed(n, choice)));
+// Whether a unit is listed under a choice: all, undecided (no label from anyone), not sure, a confidence, a tag, or
+// what differs from the comparison
+const listedBy = (u, choice) => choice === 'all' || (choice === 'undecided' ? !u.label : choice === 'differs' ? unlikeComparison(u)
+  : u.notes.some(n => noteListed(n, choice)));
 // A filter keeps the original units it matched when chosen (or when the sort opened), so a unit decided under it stays
 // in view, with its new decision, until the filter is chosen again
 const wanted = u => S.show === 'all' || u.members.some(m => S.listed.has(m));
@@ -538,7 +554,7 @@ const wanted = u => S.show === 'all' || u.members.some(m => S.listed.has(m));
 // group, or split over two or more of its units, as its parts are), or a listed keep-apart of which the group holds two
 // or more of the units kept apart. A unit listed only for its label is a tile
 const holders = (g, set) => g.units.filter(id => unitOf(id).members.some(m => set.has(m))).length;
-const groupWanted = g => S.show === 'all' || (S.show === 'differs' ? g.units.map(unitOf).some(wanted)
+const groupWanted = g => S.show === 'all' || (S.show === 'differs' || S.show === 'undecided' ? g.units.map(unitOf).some(wanted)
   : S.groupings.some(d => d.merged ? holders(g, d.merged) >= 2 || (holders(g, d.merged) === 1 && g.section === 'groups')
     : d.apart.filter(set => holders(g, set) > 0).length >= 2));
 function listNow() {
@@ -547,26 +563,34 @@ function listNow() {
   S.groupings = S.units.flatMap(u => u.notes.filter(n => n.kind !== 'label' && noteListed(n, S.show))
     .map(n => n.kind === 'merge' ? {merged: new Set(u.members)} : {apart: n.units.filter(id => S.byId.has(id)).map(id => new Set(unitOf(id).members))}));
 }
-// The choices of "show" with how many units each lists, only those that list any; a sort opens on what is not sure
+// The choices with how many units each lists: all, undecided and (comparing) what differs always; the agent filter's
+// confidences and tags only those that list any, and only in a curation with agent decisions. A curation opens on what
+// the agents were not sure of, else on what is undecided
+const SCOPES = ['all', 'undecided', 'differs'];
 function showChoices() {
   const count = choice => S.units.filter(u => listedBy(u, choice)).length;
   const option = (choice, text) => new Option(`${text} · ${count(choice)}`, choice);
   const levels = ['unsure', 'likely', 'sure'].filter(c => count(`confidence:${c}`));
   const tags = [...new Set(S.units.flatMap(u => u.notes.flatMap(n => n.tags || [])))].sort();
   const group = (label, options) => options.length ? [Object.assign(document.createElement('optgroup'), {label})].map(g => (g.append(...options), g)) : [];
-  const menu = document.getElementById('show');
-  menu.replaceChildren(new Option('all units', 'all'), ...(count('review') ? [option('review', 'not sure')] : []),
-    ...group('agent confidence', levels.map(c => option(`confidence:${c}`, c))), ...group('agent tag', tags.map(t => option(`tag:${t}`, t))),
-    ...(S.otherOf ? [option('differs', `differs from ${S.compare}`)] : []));
-  const values = [...menu.options].map(o => o.value);
   if (S.show === 'opening') {
-    S.show = values.includes('review') ? 'review' : 'all';
+    S.show = count('review') ? 'review' : count('undecided') ? 'undecided' : 'all';
     listNow();
   }
-  // The filter in use stays a choice when nothing is left under it
-  if (!values.includes(S.show)) menu.append(new Option(`${S.show.replace(/^(confidence|tag):/, '')} · 0`, S.show));
-  menu.value = S.show;
-  menu.style.display = values.length > 1 ? '' : 'none';
+  const names = {all: 'All', undecided: 'Undecided', differs: `Differs from ${S.compare}`};
+  for (const button of document.getElementById('scope').children) {
+    button.innerHTML = `${names[button.dataset.show]}<b>${count(button.dataset.show)}</b>`;
+    button.hidden = button.dataset.show === 'differs' && !S.otherOf;
+    button.classList.toggle('on', S.show === button.dataset.show);
+  }
+  const agent = document.getElementById('agentFilter');
+  agent.replaceChildren(new Option('Agent filter', ''), ...(count('review') ? [option('review', 'not sure (likely or unsure)')] : []),
+    ...group('confidence', levels.map(c => option(`confidence:${c}`, c))), ...group('tag', tags.map(t => option(`tag:${t}`, t))));
+  // The agent filter in use stays a choice when nothing is left under it
+  if (!SCOPES.includes(S.show) && ![...agent.options].some(o => o.value === S.show)) agent.append(new Option(`${S.show.replace(/^(confidence|tag):/, '')} · 0`, S.show));
+  agent.value = SCOPES.includes(S.show) ? '' : S.show;
+  agent.classList.toggle('on', agent.value !== '');
+  agent.hidden = !levels.length && !tags.length;
 }
 // The agents' decisions on the selected units, one line each, and both curations' grouping when comparing
 function drawAgent() {
@@ -846,8 +870,7 @@ function strip(g, units) {
           ...(app ? [[['this app: ', T.text2], [app, T.text]]] : []),
           [[`${S.curation}: `, T.text2], [you, T.text]]];
 }
-// List of lines: section headers, merge groups, unit rows, tile rows. Nothing leaves the list when labelled, unless only
-// what remains is shown (S.remaining)
+// List of lines: section headers, merge groups, unit rows, tile rows. Nothing leaves the list when labelled
 function openGroup(g) { return !g.kept && g.units.length > 1 && (g.section === 'possible' ? g.units.every(id => !unitOf(id).label) : g.units.some(id => !unitOf(id).label)); }
 // The four decisions in one flowing run of text parts
 const stripParts = (g, units) => strip(g, units).flatMap((parts, k) => k ? [['   ·   ', T.text2], ...parts] : parts);
@@ -856,18 +879,14 @@ function decisionOf(g) {
   const some = g.units.some(id => unitOf(id).members.length > 1);
   return g.units.length === 1 ? 'merged' : openGroup(g) ? (some ? 'merged in part so far' : null) : some ? 'merged in part' : 'kept apart';
 }
-// Units and groups decided: labelled and closed
-const decided = () => ({units: new Set(S.units.filter(u => u.label).map(u => u.unit)),
-                        groups: new Set(S.groups.filter(g => !openGroup(g) && g.units.every(id => unitOf(id).label)).map(g => g.units.join('+')))});
 function buildLines() {
-  if (S.remaining && !S.done) S.done = decided();
   const perLine = Math.max(1, Math.floor(list.clientWidth / TILE_MIN)), lines = [];
   S.tileW = list.clientWidth / perLine;
   // A tile's three contamination measures on one line, or two when the tile is narrow
   measure.font = '600 13px system-ui';
   S.tileWrap = measure.measureText('foreign 100% KS ratio 0.00 short ISI 0.00%').width + 30 > S.tileW - 24;
   S.tileH = TILE_H + (S.tileWrap ? 18 : 0);
-  const byDepth = (a, b) => b.depth - a.depth, shown = u => (!S.remaining || !S.done.units.has(u.unit)) && wanted(u);
+  const byDepth = (a, b) => b.depth - a.depth, shown = wanted;
   // The focused line's place, kept while a decision hides it
   const old = S.lines[focusIndex()];
   S.focusY = old ? old.y : 0;
@@ -887,9 +906,8 @@ function buildLines() {
       lines.push({type: 'header', section, units: [], h: HEAD, title, count: S.show === 'all' ? count : '', accept: S.show === 'all' && !['groups', 'possible', 'uncertain', 'non_soma'].includes(section)});
       // A group's header: its units and the decision strip in four cells over the plot columns (up to three lines each,
       // two when wide), then the scales its rows share; a possible pair kept apart is its header alone
-      if (section === 'groups' || section === 'possible') for (const g of groups.filter(g => (!S.remaining || !S.done.groups.has(g.units.join('+'))) && groupWanted(g))) {
-        // TODO only: a decided group shows only its units still to label
-        const units = g.units.map(unitOf).filter(u => !S.remaining || openGroup(g) || !S.done.units.has(u.unit)), collapsed = section === 'possible' && g.kept && S.show === 'all';
+      if (section === 'groups' || section === 'possible') for (const g of groups.filter(groupWanted)) {
+        const units = g.units.map(unitOf), collapsed = section === 'possible' && g.kept && S.show === 'all';
         const title = g.units.length === 1 ? `${units[0].members.join(' + ')} → ${units[0].unit}` : g.units.join(' + ');
         const titleLines = wrapped(measure, title, TEXT_W - 30, 'bold 15px system-ui');
         const stripLines = drawParts(measure, stripParts(g, g.units.map(unitOf)), 12, 0, list.clientWidth - 24, '600 13px system-ui', false, 17);
@@ -917,22 +935,23 @@ function buildLines() {
       lines.slice(at).filter(l => l.type === 'group').forEach(l => l.units.forEach(u => inGroups.add(u.unit)));
     }
   }
+  if (!lines.length) lines.push({type: 'header', section: null, units: [], h: HEAD, title: S.show === 'undecided' ? 'Every unit has a label' : 'No units listed', count: ''});
   let y = 0;
   for (const line of lines) { line.y = y; y += line.h; }
   S.lines = lines;
   spacer.style.height = y + 'px';
-  // Outcome per label (the curator's label, else the proposal), then what is left to review (links)
+  // Outcome per label (the curator's label, else the proposal), then what is undecided (links)
   const outcome = LABELS.map(label => [label, S.units.filter(u => (u.label || u.proposed) === label).length]);
-  document.getElementById('outcome').innerHTML = 'outcome:' + outcome.map(([label, n]) => `<i style="background:${T.shade[label]};outline:1px solid ${T.ink[label]}"></i>${word(label)} <b>${n}</b>`).join(' ');
+  document.getElementById('outcome').innerHTML = 'Outcome' + outcome.map(([label, n]) => `<i style="background:${T.shade[label]};outline:1px solid ${T.ink[label]}"></i>${word(label)} <b>${n}</b>`).join(' ');
   const busy = new Set(S.groups.filter(openGroup).flatMap(g => g.units));
   const open = section => S.groups.filter(g => g.section === section && openGroup(g)).length, units = S.units.filter(u => !u.label && !busy.has(u.unit)).length;
   const flagged = S.units.filter(u => u.flagged).length;
   const parts = [[open('groups'), 'groups', 'data-section="groups"'], [open('possible'), 'pairs', 'data-section="possible"'], [units, 'units', 'data-units="1"']].filter(([n]) => n)
     .map(([n, name, link]) => `<a ${link}><b>${n.toLocaleString()}</b> ${name}</a>`).concat(flagged ? [`<a data-flagged="1">flagged <b>${flagged}</b></a>`] : []);
-  document.getElementById('left').innerHTML = parts.length ? 'to review: ' + parts.join(' · ') : '<b>nothing left to review — ready to export</b>';
+  document.getElementById('left').innerHTML = parts.length ? 'To decide: ' + parts.join(' · ') : '';
 }
-// Focus is kept as a unit id, so it survives rebuilding the list; a focus that a decision hid (remaining only) is the
-// line now at its place
+// Focus is kept as a unit id, so it survives rebuilding the list; a focus the list choice left out is
+// the line now at its place
 const focusShown = () => S.lines.some(line => line.units.some(u => u.unit === S.focusUnit));
 function focusIndex() {
   const index = S.lines.findIndex(line => line.units.some(u => u.unit === S.focusUnit));
@@ -1499,15 +1518,16 @@ function drawTile(ctx, u, x, h, axis) {
   drawBars(ctx, acg, T.bars, x + 18 + waveW, top + 2, S.tileW - 36 - waveW, plotH - 2, {ticks: axis ? LAG_TICKS : null});
   drawAmplitude(ctx, [u], [T.trace], x + 10, top + plotH + 4 + (axis ? AXIS_H : 0), S.tileW - 28, TILE_AMP_H, {sets: amplitudeSets([u])});
 }
-// Units a section header's click selects: those of its lines (in the remaining view, the units left)
+// Units a section header's click selects: those of its lines
 const sectionUnits = section => S.lines.filter(l => l.section === section && l.type !== 'header').flatMap(l => l.units);
 function drawLine(line, index) {
   const w = list.clientWidth, ctx = setup(S.canvases.get(index), w, line.h);
   S.canvases.get(index).style.top = line.y + 'px';
   if (line.type === 'header') {
     ctx.fillStyle = T.header; ctx.fillRect(0, 0, w, line.h);
-    text(ctx, `${line.title} · ${line.count}`, 12, 23, 'bold 17px system-ui', T.text);
-    let x = 22 + ctx.measureText(`${line.title} · ${line.count}`).width;
+    const heading = line.count ? `${line.title} · ${line.count}` : line.title;
+    text(ctx, heading, 12, 23, 'bold 17px system-ui', T.text);
+    let x = 22 + ctx.measureText(heading).width;
     const chosen = looks(line)[0];
     if (chosen) text(ctx, `${chosen} selected`, x, 23, 'bold 15px system-ui', T.accent);
     // The accept button: the unlabelled tiles of this section on screen take their proposals
@@ -2391,7 +2411,7 @@ async function key(k, sel) {
   if (k === 'r') { S.rate = !S.rate; remember('rate', S.rate ? '1' : ''); drawPanel(['positions']); compareBox.scrollTop = S.sectionY.positions; return; }
   if (k === 'w') { S.view = {mean: 'spikes', spikes: 'density', density: 'mean'}[S.view]; remember('view', S.view); return drawPanel(['waveforms']); }
   if (k === '?') { document.getElementById('help').style.display = 'block'; return; }
-  if (k === 'h') return setRemaining(!S.remaining);
+  if (k === 'h') return listBy(S.show === 'undecided' ? 'all' : 'undecided');
   if (k === '/') { document.getElementById('goto').focus(); return; }
   if (k === 's') {
     if (!sel.length) return status('+ similar: click a unit first');
@@ -2617,7 +2637,7 @@ document.addEventListener('keydown', e => {
 });
 // A click closes help, except on the heading that opens the details
 document.getElementById('help').addEventListener('click', e => { if (!e.target.closest('summary')) e.currentTarget.style.display = 'none'; });
-// The counts left to review jump to the first open group, open pair, unit without a label or flagged unit
+// The undecided counts jump to the first open group, open pair, unit without a label or flagged unit
 document.getElementById('left').addEventListener('click', e => {
   const link = e.target.closest('a');
   if (!link) return;
@@ -2630,15 +2650,13 @@ document.getElementById('left').addEventListener('click', e => {
     selectLine(index); list.scrollTop = S.lines[index].y - 40; drawList();
   });
 });
-// Remaining only: the list without what is decided
-// The decided units and groups are taken when it is ticked, so later decisions stay in view until it is ticked again
-function setRemaining(on) {
-  S.done = decided();
-  S.remaining = on; remember('remaining', on ? '1' : '');
-  document.getElementById('remaining').checked = on;
-  buildLines(); assignColors(); drawAll(); scrollToFocus();
+// A "list" choice: the units it lists are taken now, so later decisions stay in view until the next choice
+function listBy(choice) {
+  S.show = choice;
+  listNow(); showChoices(); buildLines(); assignColors(); drawAll(); scrollToFocus();
 }
-document.getElementById('show').addEventListener('change', e => { e.target.blur(); enqueue(() => { S.show = e.target.value; listNow(); buildLines(); assignColors(); drawAll(); scrollToFocus(); }); });
+document.getElementById('scope').addEventListener('click', e => { const button = e.target.closest('button'); if (button) { button.blur(); enqueue(() => listBy(button.dataset.show)); } });
+document.getElementById('agentFilter').addEventListener('change', e => { e.target.blur(); enqueue(() => listBy(e.target.value || 'all')); });
 document.getElementById('compare').addEventListener('change', e => { e.target.blur(); enqueue(async () => {
   const other = e.target.value ? await getJSON(`/table?sort=${encodeURIComponent(S.name)}&curation=${encodeURIComponent(e.target.value)}`) : null;
   const merged = other ? other.units.filter(u => u.members.length > 1) : [];
@@ -2647,9 +2665,9 @@ document.getElementById('compare').addEventListener('change', e => { e.target.bl
     for (const u of merged) u.waveform = waveforms[u.unit];
   }
   S.compare = e.target.value; S.otherOf = other && new Map(other.units.flatMap(u => u.members.map(m => [m, u])));
+  if (!other && S.show === 'differs') S.show = 'all';
   markOther(); listNow(); showChoices(); buildLines(); assignColors(); drawAll(); scrollToFocus();
 }); });
-document.getElementById('remaining').addEventListener('change', e => { e.target.blur(); enqueue(() => setRemaining(e.target.checked)); });
 document.getElementById('panel').addEventListener('click', e => {
   const button = e.target.closest('button[data-key]');
   if (button) { button.blur(); press(button.dataset.key); }
@@ -2695,8 +2713,6 @@ S.view = recall('view') || 'mean';
 S.rate = recall('rate') === '1';
 S.posBlack = recall('posBlack') === '1';
 S.gain = +recall('gain') || 1;
-S.remaining = recall('remaining') === '1';
-document.getElementById('remaining').checked = S.remaining;
 document.getElementById('dark').addEventListener('click', e => { e.target.blur(); setTheme(T !== THEMES.dark); redrawAll(); });
 const zoom = document.getElementById('zoom');
 zoom.value = recall('zoom') || (innerWidth >= 2400 ? '1.15' : '1');
