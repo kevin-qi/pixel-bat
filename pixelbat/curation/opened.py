@@ -176,7 +176,8 @@ def state_key(sort):
                                                    'proposed_merges.json']]
     files += [os.path.join(cache, 'units.csv'), os.path.join(cache, 'templates.npy'), os.path.join(sort, 'curation', 'positions.npz')]
     stamps = [(name, os.stat(name).st_size, os.stat(name).st_mtime_ns) for name in files if os.path.exists(name)]
-    code = [open(os.path.join(HERE, name), 'rb').read() for name in ['opened.py', 'labels.py', 'state.py', 'ratemaps.py', 'waveforms.py', 'thresholds.json']]
+    # Line endings left out, so a Windows and a Linux checkout give one key
+    code = [open(os.path.join(HERE, name), 'rb').read().replace(b'\r\n', b'\n') for name in ['opened.py', 'labels.py', 'state.py', 'ratemaps.py', 'waveforms.py', 'thresholds.json']]
     return hashlib.sha256(repr(stamps).encode() + b''.join(code)).hexdigest()
 
 
