@@ -110,7 +110,7 @@
 </style></head><body>
 <div id="top">
   <select id="session" title="Sorts opened on this machine"></select><button id="open" title="Open a sort folder">Open…</button><span id="curationName" title="The curation open"></span>
-  <input id="goto" type="text" placeholder="Go to unit  /" size="10" title="Type a unit number and press Enter; Shift+Enter adds it to the selection">
+  <input id="goto" type="text" placeholder="Go to unit  Ctrl+F" size="10" title="Ctrl+F or /: type a unit number, original or merged, and press Enter; Shift+Enter adds it to the selection. A unit the current view hides shows all">
   <span id="outcome"></span><span id="left"></span>
   <div id="scope" class="seg" title="Units listed: all, or those without a label from anyone. A unit you decide stays listed until you choose again (h)">
     <button data-show="all"></button><button data-show="undecided"></button><button data-show="differs"></button></div>
@@ -153,7 +153,7 @@
     <div><h4>Favourites</h4><div id="roots"></div><button id="pin" class="plain" title="Add the folder shown in the middle to the favourites">+ Pin this folder</button><h4>Recent</h4><div id="recent"></div></div>
     <div><input id="filter" type="text" spellcheck="false" placeholder="Filter by any words"><h4 id="foundHead">Sorts in this folder</h4><div id="found"></div><h4>Folders</h4><div id="folders"></div></div>
     <div><div id="sortName"></div><div id="folderNote"></div><h4>Curations</h4><div id="curationList"></div>
-      <div id="newCuration"><input id="newName" type="text" spellcheck="false" title="Name of a new curation"><button id="go" class="primary" title="Open the selected curation (Enter, or double click)">Open</button><button id="duplicate" title="Open a copy of the selected curation under the name on the left">Duplicate</button></div></div>
+      <div id="newCuration"><input id="newName" type="text" spellcheck="false" title="Name of a new curation"><button id="go" class="primary" title="Open the selected curation (Enter, or double click)">Open</button><button id="duplicate" title="Open a copy of the selected curation under the name on the left">Duplicate</button><button id="remove" title="Take the selected curation out of the sort: its log and export are moved to curation/backup">Delete</button></div></div>
   </div>
 </div>
 <div id="help">
@@ -169,7 +169,7 @@
       <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>between tiles</td></tr>
       <tr><td><kbd>e</kbd></td><td>next undecided row, group or unit</td></tr>
       <tr><td><kbd>h</kbd></td><td>list undecided units, or all; a unit decided since stays listed until you choose again</td></tr>
-      <tr><td><kbd>/</kbd></td><td>go to a unit (shift+Enter adds it)</td></tr>
+      <tr><td><kbd>Ctrl+F</kbd> <kbd>/</kbd></td><td>go to a unit, original or merged (shift+Enter adds it); a unit the view hides shows all</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>drop the reference units, or reselect the item</td></tr>
     </table>
     <table><tr><th colspan="2">View (also the controls in the plot titles)</th></tr>
@@ -857,7 +857,8 @@ const verdictInk = word => word === 'merge' ? T.ink.good : word === 'keep apart'
 const originalsOf = u => u.members.map(m => ({unit: m, members: [m], floors: u.floors[m] === undefined ? {} : {[m]: u.floors[m]}}));
 // What Kilosort would have done with a group (the sort ran unmerged)
 const KILOSORT = {'merged (template match)': 'would merge (template match)', 'kept split (refractory check overruled)': 'would keep split (refractory check)',
-                  'merged (its final merge)': 'would merge (final merge step)', 'not proposed': 'not proposed'};
+                  'merged (its final merge)': 'would merge (final merge step)', 'not proposed': 'not proposed',
+                  'unmerged': 'not proposed; unmerged together'};
 // The decision strip of a group on its units: Kilosort, Bombcell, this app, the open curation; each cell text parts [string, colour]
 function strip(g, units) {
   const merged = g.if_merged, pairs = together(units.length === 1 ? originalsOf(units[0]) : units, g.pairs).pairs;
@@ -2598,6 +2599,10 @@ document.addEventListener('keydown', e => {
   // Ctrl+Z (Cmd+Z) undoes the last decision, as z does, outside text boxes and the open dialog
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyZ' && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)
       && document.getElementById('opener').style.display !== 'flex') { e.preventDefault(); return press('z'); }
+  // Ctrl+F (Cmd+F) goes to a unit, as / does, in place of the browser's find
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyF' && document.getElementById('opener').style.display !== 'flex') {
+    e.preventDefault(); const box = document.getElementById('goto'); box.focus(); box.select(); return;
+  }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const help = document.getElementById('help'), box = document.getElementById('goto'), opener = document.getElementById('opener');
   // The open dialog takes the keys: Enter opens the typed folder, Esc closes it
@@ -2620,7 +2625,12 @@ document.addEventListener('keydown', e => {
     const id = parseInt(box.value, 10), found = S.units.find(u => u.unit === id || u.members.includes(id));
     const add = e.shiftKey;
     box.value = ''; box.blur();
-    return enqueue(() => { if (!found) return status(Number.isNaN(id) ? 'go to unit: type a unit number' : `no unit ${id} in this session`, true); show(add ? [...new Set([...S.sel, found.unit])] : [found.unit]); });
+    return enqueue(() => {
+      if (!found) return status(Number.isNaN(id) ? 'go to unit: type a unit number' : `no unit ${id} in this session`, true);
+      // A unit the current view does not list: the list shows all
+      if (!S.lines.some(line => line.units.some(u => u.unit === found.unit))) listBy('all');
+      show(add ? [...new Set([...S.sel, found.unit])] : [found.unit]);
+    });
   }
   // A dropdown keeps the keys that work it; any other key leaves it and works on the page
   if (e.target.tagName === 'SELECT') {
@@ -2688,6 +2698,17 @@ document.getElementById('session').addEventListener('change', e => { e.target.bl
 document.getElementById('open').addEventListener('click', e => { e.target.blur(); loadSorts(); showFolder(S.name ? S.name.split('/').slice(0, -1).join('/') : S.home); });
 document.getElementById('go').addEventListener('click', () => openPicked(null));
 document.getElementById('duplicate').addEventListener('click', () => { if (S.picked && S.picked.curation) openPicked(S.picked.curation); });
+// Delete: the selected curation moved to curation/backup once "delete" is typed
+document.getElementById('remove').addEventListener('click', async () => {
+  await S.picking;
+  if (!S.picked || !S.picked.curation) return;
+  const {sort, curation} = S.picked;
+  if (prompt(`Delete curation ${curation}? Its log and export are moved to curation/backup. Type delete to confirm.`) !== 'delete') return;
+  const response = await fetch('/remove', {method: 'POST', body: JSON.stringify({sort, name: curation})}), made = await response.json();
+  if (!response.ok) { document.getElementById('folderNote').textContent = made.error; return; }
+  await pickSort(sort, true);
+  document.getElementById('folderNote').textContent = `${curation} moved to curation/backup`;
+});
 document.getElementById('filter').addEventListener('input', filterEntries);
 document.getElementById('pin').addEventListener('click', async () => { await saveRoots([...new Set([...S.roots, S.folder])]); loadSorts(); });
 document.getElementById('another').addEventListener('click', () => { document.getElementById('loading').style.display = 'none'; loadSorts(); showFolder(S.home); });

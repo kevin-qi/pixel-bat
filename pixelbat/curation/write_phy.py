@@ -53,7 +53,7 @@ def export(sort, log, out):
     window = duplicate_window(sort)
 
     ## Proposed merges left as separate units, as the page lists them, from the prepared cache
-    _, groups = unit_table(build(sort), state)
+    _, groups = unit_table(build(sort), state, [])
     # Units a curation kept apart that no proposal holds are listed as proposed by the curation itself
     pairs = [{'cluster_id_a': a, 'cluster_id_b': b,
               'proposed_by': 'curation' if group['section'] == 'possible' and not group['found'] else 'tool' if group['kilosort'] == 'not proposed' else 'kilosort',

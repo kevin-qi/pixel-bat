@@ -61,7 +61,8 @@ curation**, named on the line below: the name last used for a new curation in th
 `manual_261201`, kept for every sort), at first `curation_<yymmdd>`. A sort that already has a curation of that name
 has it selected, so opening continues it. **Open**, Enter or a double click opens the
 selected curation; a sort without curations opens a new one. **Duplicate** opens a copy of the selected curation under
-the name typed. A sort has any number of curations, made by a person or by a program, all in the same format. A sort not yet prepared shows the command that prepares it.
+the name typed. **Delete**, once `delete` is typed to confirm, moves the selected curation (its log and Phy export) to
+`curation/backup/`; nothing is erased. A sort has any number of curations, made by a person or by a program, all in the same format. A sort not yet prepared shows the command that prepares it.
 The address bar holds the open sort and curation (`?sort=/path&curation=name`), so a link or bookmark reopens them.
 Opening shows what is being waited for: the app, the unit data arriving, the unit table, drawing. A sort
 with `curation/opened` opens in about 2 s; without it, or after its files or the app's code changed, the app builds it
@@ -176,6 +177,8 @@ Flight clusters 2 and up are the paths.
 - **Few spikes**: units (and merged units) under 500 spikes, proposed `few` unless proposed noise; label `f`. Flag is `shift+F`.
 - Labels (`g`, `m`, `n`, `u` unstable, `f` few) apply to every selected unit with one press and shade it in place; nothing leaves the list or changes section, except a possible-merge pair once merged or labelled noise. `z` undoes the last
   decision, repeatedly; there is no redo. There is no split: label such a unit mua, or split it in Phy.
+- **Go to unit** (`Ctrl+F` or `/`): a unit number, original or merged, selects its unit; a unit the current view hides
+  switches the list to All.
 - The sort is finished when "unlabelled" in the top bar reads 0.
 
 A merged unit loses duplicate spikes by Kilosort's own rule (a spike within `duplicate_spike_ms` of the previous kept

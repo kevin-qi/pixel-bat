@@ -8,14 +8,14 @@ import sys
 import time
 
 from pixelbat.curation.opened import load, neighbour_evidence, save_caches, unit_table
-from pixelbat.curation.state import current_state, not_undone, read_log
+from pixelbat.curation.state import current_state, not_undone, read_log, unmerged_units
 
 t0 = time.time()
 sort = sys.argv[1]
 data = load(sort)
 logged = read_log(os.path.join(sort, 'curation', 'logs', f'{sys.argv[2]}.jsonl')) if len(sys.argv) > 2 else []
 state = current_state(data['units'].index, not_undone(logged))
-unit_table(data, state)
+unit_table(data, state, unmerged_units(not_undone(logged)))
 members, _, _, _, floors = state
 for unit in members:
     neighbour_evidence(data, members, floors, unit)

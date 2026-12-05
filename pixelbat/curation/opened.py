@@ -497,15 +497,16 @@ def number(value):
     return None if pd.isna(value) or np.isinf(value) else float(value)
 
 
-def unit_table(data, state):
-    """One record per current unit with its review section, and every proposed group with its current units."""
+def unit_table(data, state, unmerged):
+    """One record per current unit with its review section, and every proposed group with its current units; the units an
+    unmerge took apart stay one group."""
     members, labels, flagged, kept, floors = state
     records, spikes = data['records'], data['spikes']
     duration = data['n_samples'] / data['rate_hz']
     current = {m: unit for unit, parts in members.items() for m in parts}
     summary = ['n_spikes', 'duplicates', 'short_isi', 'rp_label', 'rp_contamination', 'rp_seen', 'rp_expected', 'ks_ratio', 'short_fraction', 'presence', 'amplitude', 'bombcell']
     groups = []
-    for g in data['groups']:
+    for g in [{'units': parts, 'kilosort': 'unmerged', 'proposer': None, 'also_similar': []} for parts in unmerged] + data['groups']:
         now = list(dict.fromkeys(current[u] for u in g['units']))
         originals = sorted(m for u in now for m in members[u])
         groups.append({'units': now, 'kilosort': g['kilosort'], 'proposer': g['proposer'], 'section': 'groups', 'kept': any(set(g['units']) <= k for k in kept),

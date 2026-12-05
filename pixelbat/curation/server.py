@@ -20,7 +20,7 @@ import pandas as pd
 
 from pixelbat.curation.labels import HANDOFF
 from pixelbat.curation.opened import footprint, load, mean_template, merged_unit, merged_waveform, missing_none, near_channels, neighbour_evidence, new_id, partners, progress, rate_maps, recorded, refractory_measures, refractory_pairs, save_caches, spikes_key, unit_table
-from pixelbat.curation.state import CONFIDENCE, KINDS, current_state, not_undone, read_log
+from pixelbat.curation.state import CONFIDENCE, KINDS, current_state, not_undone, read_log, unmerged_units
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KNOWN = os.path.expanduser('~/.pixelbat/sorts.json')  # sorts opened on this machine: when each was opened last
@@ -159,7 +159,7 @@ class Handler(BaseHTTPRequestHandler):
         return loaded[sort]
 
     def table(self, data, logged):
-        records, groups = unit_table(data, current_state(data['units'].index, not_undone(logged)))
+        records, groups = unit_table(data, current_state(data['units'].index, not_undone(logged)), unmerged_units(not_undone(logged)))
         # Merges this tool made when the session first opened
         automatic = {e['id'] for e in not_undone(logged) if e['kind'] == 'merge' and e['user'].endswith(f'(<{data["few"]} spikes)')}
         # Decisions a program logged with its confidence on each unit since anyone last decided on it without one
@@ -315,6 +315,20 @@ class Handler(BaseHTTPRequestHandler):
             os.makedirs(os.path.dirname(ROOTS), exist_ok=True)
             json.dump(event['roots'], open(ROOTS, 'w'), indent=1)
             return self.send_json(event['roots'])
+        if self.path == '/remove':
+            # A curation taken out of the sort: its log and Phy export moved to curation/backup, never deleted
+            sort, name = os.path.normpath(event['sort']), event['name']
+            backup = os.path.join(sort, 'curation', 'backup')
+            export = os.path.join(sort, 'curation', 'phy', name)
+            with lock:
+                if os.path.exists(os.path.join(backup, 'logs', f'{name}.jsonl')) or os.path.exists(os.path.join(backup, 'phy', name)):
+                    return self.send_json({'error': f'not removed: curation/backup already holds a curation {name!r}'}, 409)
+                os.makedirs(os.path.join(backup, 'logs'), exist_ok=True)
+                os.rename(log_path(sort, name), os.path.join(backup, 'logs', f'{name}.jsonl'))
+                if os.path.exists(export):
+                    os.makedirs(os.path.join(backup, 'phy'), exist_ok=True)
+                    os.rename(export, os.path.join(backup, 'phy', name))
+            return self.send_json({'removed': name})
         if self.path == '/curation':
             # A new curation of a sort: empty, or a copy of another
             sort, name = os.path.normpath(event['sort']), event['name']

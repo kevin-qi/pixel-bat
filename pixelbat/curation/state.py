@@ -73,6 +73,17 @@ def current_state(unit_ids, events):
     return members, labels, flagged & set(members), kept, floors
 
 
+def originals(unit, merged):
+    """Original units a unit is made of, through merges of merged units."""
+    return [m for part in merged[unit] for m in originals(part, merged)] if unit in merged else [unit]
+
+
+def unmerged_units(events):
+    """Original units of every unit taken apart by an unmerge."""
+    merged = {event['id']: event['units'] for event in events if event['kind'] == 'merge'}
+    return [sorted(originals(event['unit'], merged)) for event in events if event['kind'] == 'unmerge']
+
+
 def duplicate_window(sort):
     """Samples within which Kilosort drops a same-unit spike as a duplicate, from the sort's settings."""
     settings = np.load(os.path.join(sort, 'ops.npy'), allow_pickle=True).item()['settings']
