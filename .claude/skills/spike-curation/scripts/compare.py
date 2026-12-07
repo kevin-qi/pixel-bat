@@ -35,7 +35,7 @@ def markdown(table):
 def by_original(log):
     """Label and current unit of every original unit."""
     open(log).close()
-    members, labels, _, _, _ = current_state(ids, not_undone(read_log(log)))
+    members, labels, _, _, _, _ = current_state(ids, not_undone(read_log(log)))
     # A unit under 500 spikes without a label is few, as the tool labels it
     labels = {u: labels.get(u, 'few' if spikes(parts) < 500 else None) for u, parts in members.items()}
     labels = {u: label for u, label in labels.items() if label is not None}

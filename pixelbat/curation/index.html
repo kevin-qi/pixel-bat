@@ -1,8 +1,8 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><title>Unit curation</title>
 <style>
-  body { --bg: #fff; --fg: #111; --fg2: #444; --line: #c8c8c8; --key: #f1f1f1; --on: #d5deea; --accent: #0072B2; }
-  body.dark { --bg: #161616; --fg: #ececec; --fg2: #b8b8b8; --line: #444; --key: #2a2a2a; --on: #3a4658; --accent: #56B4E9; }
+  body { --bg: #fff; --fg: #111; --fg2: #444; --line: #c8c8c8; --key: #f1f1f1; --on: #d5deea; --accent: #0072B2; --approved: #364fc7; }
+  body.dark { --bg: #161616; --fg: #ececec; --fg2: #b8b8b8; --line: #444; --key: #2a2a2a; --on: #3a4658; --accent: #56B4E9; --approved: #4c6ef5; }
   html, body { margin: 0; height: 100%; font: 14px system-ui, sans-serif; background: var(--bg); color: var(--fg); }
   #goto { font: inherit; height: 30px; box-sizing: border-box; background: var(--key); color: var(--fg); border: 1px solid transparent; border-radius: 8px;
           padding: 0 10px; flex: 0 0 auto; outline: none; } #goto:focus { border-color: var(--accent); background: var(--bg); }
@@ -27,6 +27,7 @@
   #top .seg button.on { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: 0 1px 3px #0003; }
   .seg button b { margin-left: 5px; font-weight: 600; font-variant-numeric: tabular-nums; }
   #agentFilter, #compare { max-width: 240px; text-overflow: ellipsis; }
+  #approveSure b { margin-left: 5px; font-variant-numeric: tabular-nums; }
   #top select.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
   #menu { position: relative; flex: 0 0 auto; } #menu summary { list-style: none; cursor: pointer; display: flex; align-items: center; }
   #menu summary::-webkit-details-marker { display: none; }
@@ -91,6 +92,8 @@
                  line-height: 18px; background: var(--key); color: var(--fg2); }
   #agent .conf.likely { box-shadow: inset 0 0 0 1.5px #e8590c; color: #e8590c; background: none; }
   #agent .conf.unsure { background: #e8590c; color: #fff; }
+  #agent .conf.approved { background: var(--approved); color: #fff; }
+  #approve { border-left: 5px solid var(--approved); }
   #agent .what { flex: 0 0 auto; font-weight: 600; } #agent .tag { flex: 0 0 auto; font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--key); color: var(--fg2); line-height: 18px; }
   #agent .why { flex: 1 1 auto; min-width: 0; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #loading { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); width: min(620px, 80vw); background: var(--bg); border: 1px solid var(--line);
@@ -112,8 +115,8 @@
   <select id="session" title="Sorts opened on this machine"></select><button id="open" title="Open a sort folder">Open…</button><span id="curationName" title="The curation open"></span>
   <input id="goto" type="text" placeholder="Go to unit  Ctrl+F" size="10" title="Ctrl+F or /: type a unit number, original or merged, and press Enter; Shift+Enter adds it to the selection. A unit the current view hides shows all">
   <span id="outcome"></span><span id="left"></span>
-  <div id="scope" class="seg" title="Units listed: all, or those without a label from anyone. A unit you decide stays listed until you choose again (h)">
-    <button data-show="all"></button><button data-show="undecided"></button><button data-show="differs"></button></div>
+  <div id="scope" class="seg" title="Units listed: all, those without a label from anyone, or those no person has approved. A unit you decide stays listed until you choose again (h)">
+    <button data-show="all"></button><button data-show="undecided"></button><button data-show="unapproved"></button><button data-show="differs"></button></div>
   <select id="agentFilter" title="List only units whose agent decision has this confidence or tag. A unit you decide stays listed until you choose again"></select>
   <select id="compare" title="Another curation of this sort, whose labels are shown beside this one's"></select>
   <button id="export" class="primary" title="Export the curated sort as a Phy folder">Export</button><button id="helpButton" title="Keys and words (?)">?</button>
@@ -132,6 +135,8 @@
       <button data-key="n" class="label" data-label="noise" title="Label noise (n)">noise<span class="k"> n</span></button>
       <button data-key="u" class="label" data-label="unstable" title="Label unstable (u)">unstable<span class="k"> u</span></button>
       <button data-key="f" class="label" data-label="few" title="Label few spikes (f)">few<span class="k"> f</span></button>
+      <button id="approve" data-key="c" title="Approve the selected units as they stand: their merge and their label (c); on units all approved, c withdraws the approval">✓ approve<span class="k"> c</span></button>
+      <button id="approveSure" hidden title="Approve, in one step, every unit not yet approved whose agent decisions in force are all sure, whatever is selected: each as it stands now, its merge and its label (z undoes it)"></button>
       <span class="fill"></span><button data-key="z" title="Undo the last decision (z or Ctrl+Z)">Undo<span class="k"> z</span></button>
     </div>
     <div id="agent"></div>
@@ -169,6 +174,7 @@
       <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>between tiles</td></tr>
       <tr><td><kbd>e</kbd></td><td>next undecided row, group or unit</td></tr>
       <tr><td><kbd>h</kbd></td><td>list undecided units, or all; a unit decided since stays listed until you choose again</td></tr>
+      <tr><td>Not approved</td><td>list the units no person has approved</td></tr>
       <tr><td><kbd>Ctrl+F</kbd> <kbd>/</kbd></td><td>go to a unit, original or merged (shift+Enter adds it); a unit the view hides shows all</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>drop the reference units, or reselect the item</td></tr>
     </table>
@@ -191,6 +197,7 @@
       <tr><td>shift+<kbd>M</kbd></td><td>merge the selected units</td></tr>
       <tr><td>shift+<kbd>U</kbd>, Unmerge</td><td>split a merged unit again</td></tr>
       <tr><td><kbd>a</kbd></td><td>accept the tiles on screen as proposed</td></tr>
+      <tr><td><kbd>c</kbd></td><td>approve the selected units as they stand (merge and label); on approved units, withdraw it</td></tr>
       <tr><td><kbd>t</kbd> shift+<kbd>T</kbd></td><td>apply, remove an amplitude floor</td></tr>
       <tr><td>shift+<kbd>F</kbd></td><td>flag or unflag (not exported)</td></tr>
       <tr><td><kbd>z</kbd> Ctrl+<kbd>Z</kbd></td><td>undo the last decision</td></tr>
@@ -201,7 +208,7 @@
     <dt>sort</dt><dd>a Kilosort output folder. Open… takes any folder: a prepared sort opens, another folder is listed. Everything of
       a sort's curation is in its <code>curation</code> folder: the prepared cache, your decisions (saved as you make them) and the export.</dd>
     <dt>chips and shading</dt><dd>dashed chip: Bombcell's proposal; filled ✓ chip: your label, which also shades the unit's
-      text and puts a bar in its colour at its left. Selected: blue outline and blue bar at the right. Five squares: Bombcell's
+      text and puts a bar in its colour at its left. Filled <i>approved</i> chip: a person approved the unit. Selected: blue outline and blue bar at the right. Five squares: Bombcell's
       label on 5 draws of 500 spikes (the outlined first one is the proposal).</dd>
     <dt>number columns</dt><dd><i>foreign %</i>: estimated share of the unit's spikes from other cells (pairs 0.25–1.25 ms
       apart against what its own firing 10–50 ms away predicts; red over 20%, where the proposal turns mua). <i>KS ratio</i>:
@@ -226,9 +233,14 @@
       header (unfolded while the list is filtered).</dd>
     <dt>agent decisions</dt><dd>an agent that curates logs each decision with its confidence (<i>sure</i>, <i>likely</i>,
       <i>unsure</i>), tags naming what to check (e.g. <i>possible oversplit</i>: units kept apart that may be one neuron) and its
-      reason, shown above the panel for the selected units. <i>not sure</i> lists every unit with a decision that is
-      <i>likely</i> or <i>unsure</i>, and a curation opens on it; <i>show</i> also lists one confidence or one tag. Reviewing a
+      reason, shown above the panel for the selected units. <i>not sure</i> lists every unit not yet approved with a decision that is
+      <i>likely</i> or <i>unsure</i>, and a curation opens on it; the <i>Agent filter</i> also lists one confidence or one tag. Reviewing a
       curation is curating it: what you leave stands, what you change is your decision.</dd>
+    <dt>approved</dt><dd>a person checked the unit and approves it as it stands: what it is merged from and its label,
+      whether left as the agent decided or changed. Any later merge, unmerge, label or amplitude floor on the unit withdraws
+      the approval. <kbd>c</kbd> approves the selection; <i>approve all sure</i> approves at once every unit whose agent decisions
+      are all <i>sure</i>. A curation with agent decisions is finished when every unit is approved (<i>Not approved</i> reads 0); the export lists who
+      approved each unit.</dd>
     <dt>uncertain, few spikes, non-somatic</dt><dd>Bombcell's label differs between draws; under 500 spikes; a tag for an
       axonal-looking waveform that does not change the proposal.</dd>
   </dl>
@@ -258,13 +270,13 @@ const THEMES = {
   light: {bg: '#fff', text: '#111', text2: '#444', trace: '#222', header: '#dfe5ee', groupHead: '#f1f1f1', mergedHead: '#e3ecf7', band: '#ffd9d9',
           window: '#ffd9d9', frame: '#bbb', rule: '#d8d8d8', ccg: '#666', bars: '#555', ref: '#5f5f5f', path: 'rgba(0,0,0,0.13)', bad: '#c92a2a', amber: '#b05f00',
           shade: {good: '#a6ecbb', mua: '#f2a93b', noise: '#8f8f8f', unstable: '#c79be3', few: '#cbcbcb'},
-          sel: 'rgba(0,80,220,0.25)', focus: 'rgba(0,80,220,0.36)', accent: '#0057c8',
+          sel: 'rgba(0,80,220,0.25)', focus: 'rgba(0,80,220,0.36)', accent: '#0057c8', approved: '#364fc7',
           ink: {good: '#007a4d', mua: '#b05f00', noise: '#3a3a3a', unstable: '#9b4fc8', few: '#6e6e6e', non_soma: '#2a6f97'},
           colors: ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#E69F00', '#000000', '#56B4E9', '#882255', '#DDCC77', '#332288']},
   dark: {bg: '#161616', text: '#ececec', text2: '#b8b8b8', trace: '#e4e4e4', header: '#2f3947', groupHead: '#2a3038', mergedHead: '#1f3557', band: 'rgba(220,90,90,0.22)',
          window: 'rgba(220,90,90,0.16)', frame: '#555', rule: '#333', ccg: '#9a9a9a', bars: '#9a9a9a', ref: '#9a9a9a', path: 'rgba(255,255,255,0.28)', bad: '#ff6b6b', amber: '#f0a830',
          shade: {good: '#2f6b45', mua: '#80570e', noise: '#565656', unstable: '#4a2a66', few: '#333333'},
-         sel: 'rgba(86,180,233,0.36)', focus: 'rgba(86,180,233,0.48)', accent: '#56B4E9',
+         sel: 'rgba(86,180,233,0.36)', focus: 'rgba(86,180,233,0.48)', accent: '#56B4E9', approved: '#91a7ff',
          ink: {good: '#3fcf8e', mua: '#f0a830', noise: '#d0d0d0', unstable: '#f08cc0', few: '#9a9a9a', non_soma: '#ff7a6b'},
          colors: ['#4aa3ff', '#ff8a4c', '#2fd0a0', '#e58fc4', '#ffc23d', '#e4e4e4', '#7fd0ff', '#d06090', '#a0785a', '#8b6cff']}};
 let T = THEMES.light;
@@ -542,10 +554,15 @@ const unlikeComparison = u => u.other !== null && u.other !== (u.label || 'no la
 // Whether a decision is listed under an agent filter: not sure, a confidence or a tag
 const noteListed = (n, choice) => choice === 'review' ? n.confidence === 'unsure' || n.confidence === 'likely'
   : choice === `confidence:${n.confidence}` || (n.tags || []).some(t => choice === `tag:${t}`);
-// Whether a unit is listed under a choice: all, undecided (no label from anyone), not sure, a confidence, a tag, or
-// what differs from the comparison
+// Approval is tracked in a curation with agent decisions, or once anyone approved a unit: a person's approval of a unit
+// as it stands (its merge and its label), and the curation is finished when every unit is approved
+const approving = () => S.agent || S.units.some(u => u.approved);
+// Units not yet approved whose agent decisions in force are all sure, approved in one step by "approve all sure"
+const sureToApprove = () => S.units.filter(u => !u.approved && u.label && u.notes.length && u.notes.every(n => n.confidence === 'sure'));
+// Whether a unit is listed under a choice: all, undecided (no label from anyone), not approved, not sure (an approved
+// unit is no longer to review), a confidence, a tag, or what differs from the comparison
 const listedBy = (u, choice) => choice === 'all' || (choice === 'undecided' ? !u.label : choice === 'differs' ? unlikeComparison(u)
-  : u.notes.some(n => noteListed(n, choice)));
+  : choice === 'unapproved' ? !u.approved : choice === 'review' && u.approved ? false : u.notes.some(n => noteListed(n, choice)));
 // A filter keeps the original units it matched when chosen (or when the sort opened), so a unit decided under it stays
 // in view, with its new decision, until the filter is chosen again
 const wanted = u => S.show === 'all' || u.members.some(m => S.listed.has(m));
@@ -554,19 +571,19 @@ const wanted = u => S.show === 'all' || u.members.some(m => S.listed.has(m));
 // group, or split over two or more of its units, as its parts are), or a listed keep-apart of which the group holds two
 // or more of the units kept apart. A unit listed only for its label is a tile
 const holders = (g, set) => g.units.filter(id => unitOf(id).members.some(m => set.has(m))).length;
-const groupWanted = g => S.show === 'all' || (S.show === 'differs' || S.show === 'undecided' ? g.units.map(unitOf).some(wanted)
+const groupWanted = g => S.show === 'all' || (['differs', 'undecided', 'unapproved'].includes(S.show) ? g.units.map(unitOf).some(wanted)
   : S.groupings.some(d => d.merged ? holders(g, d.merged) >= 2 || (holders(g, d.merged) === 1 && g.section === 'groups')
     : d.apart.filter(set => holders(g, set) > 0).length >= 2));
 function listNow() {
   S.listed = new Set(S.units.filter(u => listedBy(u, S.show)).flatMap(u => u.members));
   // Each listed grouping by original units: a merge, the merged unit's; a keep-apart, those of each unit kept apart
-  S.groupings = S.units.flatMap(u => u.notes.filter(n => n.kind !== 'label' && noteListed(n, S.show))
+  S.groupings = S.units.filter(u => listedBy(u, S.show)).flatMap(u => u.notes.filter(n => n.kind !== 'label' && noteListed(n, S.show))
     .map(n => n.kind === 'merge' ? {merged: new Set(u.members)} : {apart: n.units.filter(id => S.byId.has(id)).map(id => new Set(unitOf(id).members))}));
 }
-// The choices with how many units each lists: all, undecided and (comparing) what differs always; the agent filter's
-// confidences and tags only those that list any, and only in a curation with agent decisions. A curation opens on what
-// the agents were not sure of, else on what is undecided
-const SCOPES = ['all', 'undecided', 'differs'];
+// The choices with how many units each lists: all, undecided, (tracking approval) not approved and (comparing) what
+// differs always; the agent filter's confidences and tags only those that list any, and only in a curation with agent
+// decisions. A curation opens on what the agents were not sure of, else on what is undecided, else on what is not approved
+const SCOPES = ['all', 'undecided', 'unapproved', 'differs'];
 function showChoices() {
   const count = choice => S.units.filter(u => listedBy(u, choice)).length;
   const option = (choice, text) => new Option(`${text} · ${count(choice)}`, choice);
@@ -574,15 +591,18 @@ function showChoices() {
   const tags = [...new Set(S.units.flatMap(u => u.notes.flatMap(n => n.tags || [])))].sort();
   const group = (label, options) => options.length ? [Object.assign(document.createElement('optgroup'), {label})].map(g => (g.append(...options), g)) : [];
   if (S.show === 'opening') {
-    S.show = count('review') ? 'review' : count('undecided') ? 'undecided' : 'all';
+    S.show = count('review') ? 'review' : count('undecided') ? 'undecided' : approving() && count('unapproved') ? 'unapproved' : 'all';
     listNow();
   }
-  const names = {all: 'All', undecided: 'Undecided', differs: `Differs from ${S.compare}`};
+  const names = {all: 'All', undecided: 'Undecided', unapproved: 'Not approved', differs: `Differs from ${S.compare}`};
   for (const button of document.getElementById('scope').children) {
     button.innerHTML = `${names[button.dataset.show]}<b>${count(button.dataset.show)}</b>`;
-    button.hidden = button.dataset.show === 'differs' && !S.otherOf;
+    button.hidden = (button.dataset.show === 'differs' && !S.otherOf) || (button.dataset.show === 'unapproved' && !approving() && S.show !== 'unapproved');
     button.classList.toggle('on', S.show === button.dataset.show);
   }
+  const sure = sureToApprove(), approveSure = document.getElementById('approveSure');
+  approveSure.hidden = !sure.length;
+  approveSure.innerHTML = `✓ approve all sure<b>${sure.length}</b>`;
   const agent = document.getElementById('agentFilter');
   agent.replaceChildren(new Option('Agent filter', ''), ...(count('review') ? [option('review', 'not sure (likely or unsure)')] : []),
     ...group('confidence', levels.map(c => option(`confidence:${c}`, c))), ...group('tag', tags.map(t => option(`tag:${t}`, t))));
@@ -614,16 +634,24 @@ function drawAgent() {
     line.append(span('conf', name), span('what', grouping(of, originals)));
     return line;
   }) : [];
+  // Who approved the selected units that are approved
+  const approvers = new Map();
+  for (const u of chosen) if (u.approved) approvers.set(u.approved, [...(approvers.get(u.approved) || []), u.unit]);
+  const approvals = [...approvers].map(([who, ids]) => {
+    const line = document.createElement('div');
+    line.append(span('conf approved', 'approved'), span('what', `${ids.length > 8 ? `${ids.length} units` : ids.join(', ')} by ${who}`));
+    return line;
+  });
   const card = document.getElementById('agent');
-  card.replaceChildren(...lines, ...compared);
-  card.style.display = lines.length || compared.length ? 'block' : 'none';
+  card.replaceChildren(...approvals, ...lines, ...compared);
+  card.style.display = approvals.length || lines.length || compared.length ? 'block' : 'none';
 }
 async function applyTable(table, touched) {
   S.partners.clear(); S.shared.clear();
   const floors = JSON.stringify(table.units.map(u => u.floors));
   await Promise.all([loadAmplitudes(table.units.flatMap(u => Object.keys(u.floors).map(Number))), loadWaveforms(table.units.filter(u => u.members.length > 1).map(u => u.unit))]);
   if (floors !== S.floors) { S.floors = floors; S.floorDraft = null; for (const cache of [S.trains, S.pairs, S.ks]) cache.clear(); }
-  S.units = table.units; S.groups = table.groups; S.nEvents = table.n_events; S.version = table.version;
+  S.units = table.units; S.groups = table.groups; S.nEvents = table.n_events; S.version = table.version; S.agent = table.agent;
   // Possible pairs that appear after the session opened are marked new
   S.firstPairs = S.firstPairs || new Set(S.groups.filter(g => g.section === 'possible').map(g => g.units.join('+')));
   S.byId = new Map(S.units.map(u => [u.unit, u]));
@@ -663,7 +691,7 @@ async function act(event) {
   S.decided = performance.now();
   const response = await fetch('/', {method: 'POST', body: JSON.stringify({...event, sort: S.name, curation: S.curation, user: S.user, version: S.version})});
   const answer = await response.json();
-  if (answer.table || response.ok) await applyTable(answer.table || answer, response.ok && ['label', 'flag', 'keep', 'undo'].includes(event.kind) ? answer.touched : undefined);
+  if (answer.table || response.ok) await applyTable(answer.table || answer, response.ok && ['label', 'flag', 'keep', 'approve', 'unapprove', 'undo'].includes(event.kind) ? answer.touched : undefined);
   status(response.ok ? answer.done : answer.error, !response.ok);
   return response.ok ? answer : null;
 }
@@ -936,7 +964,7 @@ function buildLines() {
       lines.slice(at).filter(l => l.type === 'group').forEach(l => l.units.forEach(u => inGroups.add(u.unit)));
     }
   }
-  if (!lines.length) lines.push({type: 'header', section: null, units: [], h: HEAD, title: S.show === 'undecided' ? 'Every unit has a label' : 'No units listed', count: ''});
+  if (!lines.length) lines.push({type: 'header', section: null, units: [], h: HEAD, title: S.show === 'undecided' ? 'Every unit has a label' : S.show === 'unapproved' ? 'Every unit is approved' : 'No units listed', count: ''});
   let y = 0;
   for (const line of lines) { line.y = y; y += line.h; }
   S.lines = lines;
@@ -983,6 +1011,8 @@ function colorOf(u, line) {
 }
 function updateButtons() {
   document.getElementById('merge').disabled = S.sel.length < 2;
+  const withdraw = S.sel.length && S.sel.every(id => unitOf(id).approved);
+  document.getElementById('approve').firstChild.textContent = withdraw ? '✗ withdraw approval' : '✓ approve';
 }
 // What a line looks like under a selection: per unit row or tile, and for a section header the units of it selected
 function looks(line) {
@@ -1418,6 +1448,7 @@ function unitText(ctx, u, x, y, color) {
   if (u.flips) cx = drawSquares(ctx, u, cx, y + 20);
   if (u.non_somatic) cx = chip(ctx, 'non-somatic', T.ink.non_soma, cx, y + 20, 'outline');
   if (u.flagged) cx = chip(ctx, '⚑ flagged', '#a61e4d', cx, y + 20, 'fill');
+  if (u.approved) cx = chip(ctx, 'approved', T.approved, cx, y + 20, 'fill');
   if (S.ref.includes(u.unit)) cx = chip(ctx, 'ref', T.ref, cx, y + 20, 'fill');
   // Contamination, then size, each value named where it stands
   namedValues(ctx, untested(u) ? [['foreign', '– (too few spikes)', false], ['short ISI', shortIntervals(u), shortHigh(u) && 'amber']] : measures(u), 14, y + 45);
@@ -1510,6 +1541,7 @@ function drawTile(ctx, u, x, h, axis) {
     else if (u.proposed && u.proposed !== u.section) cx = chip(ctx, word(u.proposed), T.ink[u.proposed], cx, 20, 'dashed');
     if (u.non_somatic) cx = chip(ctx, 'non-som.', T.ink.non_soma, cx, 20, 'outline');
     if (u.flagged) cx = chip(ctx, '⚑', '#a61e4d', cx, 20, 'fill');
+    if (u.approved) cx = chip(ctx, 'appr.', T.approved, cx, 20, 'fill');
     ctx.font = '13px system-ui';
     text(ctx, size, Math.max(right, cx + ctx.measureText(size).width), 20, '13px system-ui', T.text2, 'right');
     namedValues(ctx, untested(u) ? [['too few spikes to test', '', false]] : measures(u).filter(([name, , alarm]) => name !== 'short ISI' || alarm), x + 14, 42);
@@ -2455,11 +2487,19 @@ async function key(k, sel) {
     if (!S.floorDraft || S.floorDraft.unit !== u.unit) { compareBox.scrollTop = S.sectionY.floor; return status('click in the plot to set the floor', false, true); }
     return act({kind: 'floor', unit: u.unit, floor: S.floorDraft.floor});
   }
-  if (!['F', 'M', 'U', 'g', 'm', 'n', 'u', 'f', 'Backspace', 'a'].includes(k)) return;
+  if (!['F', 'M', 'U', 'g', 'm', 'n', 'u', 'f', 'Backspace', 'a', 'c'].includes(k)) return;
 
   // Decisions need their target on screen
   if (k !== 'a' && sel.length && focusShown() && !onScreen(line)) { scrollToFocus(); return status('the selection was off screen — it is shown now; press the key again', false, true); }
   if (k === 'F') return sel.length ? act({kind: 'flag', units: sel}) : status('Flag: click a unit first');
+  // Approve: the selected units approved as they stand, their merge and their label; on units all approved, withdrawn
+  if (k === 'c') {
+    if (!sel.length) return status('Approve: click a unit, a tile or a group first');
+    if (sel.every(id => unitOf(id).approved)) return act({kind: 'unapprove', units: sel});
+    const unlabelled = sel.filter(id => !unitOf(id).label);
+    if (unlabelled.length) return status(`Approve: label ${unlabelled.slice(0, 6).join(', ')}${unlabelled.length > 6 ? ` and ${unlabelled.length - 6} more` : ''} first — an approval is of a unit's merge and its label`);
+    return act({kind: 'approve', units: sel.filter(id => !unitOf(id).approved)});
+  }
   if (k === 'U') return sel.length === 1 && unitOf(sel[0]).members.length > 1 ? unmerge(sel[0]) : status('Unmerge: select one merged unit first');
   if (k === 'M') {
     if (sel.length < 2) return status('Merge: select two or more units (click a merge group, or ctrl+click units)');
@@ -2667,6 +2707,13 @@ function listBy(choice) {
 }
 document.getElementById('scope').addEventListener('click', e => { const button = e.target.closest('button'); if (button) { button.blur(); enqueue(() => listBy(button.dataset.show)); } });
 document.getElementById('agentFilter').addEventListener('change', e => { e.target.blur(); enqueue(() => listBy(e.target.value || 'all')); });
+// Approve all sure: every unit not approved whose agent decisions in force are all sure, in one decision, asked once
+document.getElementById('approveSure').addEventListener('click', e => { e.currentTarget.blur(); enqueue(async () => {
+  const units = sureToApprove();
+  if (!units.length) return status('Approve all sure: no unit left to approve has only sure agent decisions');
+  if (!confirm(`Approve ${units.length} units whose agent decisions are all sure?\n\nEach is approved as it stands now: its merge and its label. Undo (z) takes back all of them in one step.`)) return;
+  await act({kind: 'approve', units: units.map(u => u.unit)});
+}); });
 document.getElementById('compare').addEventListener('change', e => { e.target.blur(); enqueue(async () => {
   const other = e.target.value ? await getJSON(`/table?sort=${encodeURIComponent(S.name)}&curation=${encodeURIComponent(e.target.value)}`) : null;
   const merged = other ? other.units.filter(u => u.members.length > 1) : [];
@@ -2684,8 +2731,9 @@ document.getElementById('panel').addEventListener('click', e => {
 });
 document.getElementById('export').addEventListener('click', e => {
   e.target.blur();
-  const undecided = S.units.filter(u => !u.label).length;
-  if (undecided && S.exportAsked !== S.version) { S.exportAsked = S.version; return status(`${undecided} units have no label and will be exported without one — click Export again to go ahead`, false, true); }
+  const undecided = S.units.filter(u => !u.label).length, unapproved = approving() ? S.units.filter(u => !u.approved).length : 0;
+  const missing = [undecided && `${undecided} units have no label and will be exported without one`, unapproved && `${unapproved} units are not approved`].filter(Boolean);
+  if (missing.length && S.exportAsked !== S.version) { S.exportAsked = S.version; return status(`${missing.join('; ')} — click Export again to go ahead`, false, true); }
   enqueue(async () => {
     status('exporting…', false, true);
     const response = await fetch('/export', {method: 'POST', body: JSON.stringify({sort: S.name, curation: S.curation})}), answer = await response.json();

@@ -403,7 +403,7 @@ def possible_pairs(data, state, groups):
     proposed noise while unlabelled (a label never removes a pair: it stays listed with its decision), neither in an open proposed group, not together in a proposed
     group, that qualify; ranked by footprint, then notch; each unit in its best pair, except pairs kept apart, which stay
     at their place as decided (kept True)."""
-    members, labels, flagged, kept, floors = state
+    members, labels, flagged, kept, floors, _ = state
     proposed = data['units']['proposed']
     busy = {u for g in groups if not g['kept'] and len(g['units']) > 1 and any(u not in labels for u in g['units']) for u in g['units']}
     units = sorted([u for u, parts in members.items() if not (u not in labels and parts == [u] and proposed[u] == 'noise') and u not in busy],
@@ -500,7 +500,7 @@ def number(value):
 def unit_table(data, state, unmerged):
     """One record per current unit with its review section, and every proposed group with its current units; the units an
     unmerge took apart stay one group."""
-    members, labels, flagged, kept, floors = state
+    members, labels, flagged, kept, floors, approved = state
     records, spikes = data['records'], data['spikes']
     duration = data['n_samples'] / data['rate_hz']
     current = {m: unit for unit, parts in members.items() for m in parts}
@@ -588,5 +588,5 @@ def unit_table(data, state, unmerged):
         # A unit under the spike-count limit is few spikes without a decision, unless the curator labelled it
         table.append({'unit': unit, 'members': parts, 'label': labels.get(unit, 'few' if record['n_spikes'] < data['few'] else None),
                       'auto_few': unit not in labels and record['n_spikes'] < data['few'], 'rate': record['n_spikes'] / duration,
-                      'flagged': unit in flagged, **record})
+                      'flagged': unit in flagged, 'approved': approved.get(unit), **record})
     return table, groups + possible

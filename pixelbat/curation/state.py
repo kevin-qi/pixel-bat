@@ -5,7 +5,7 @@ import os
 import numpy as np
 from kilosort.postprocessing import remove_duplicates
 
-KINDS = ['merge', 'unmerge', 'label', 'flag', 'keep', 'floor', 'undo']
+KINDS = ['merge', 'unmerge', 'label', 'flag', 'keep', 'floor', 'approve', 'unapprove', 'undo']
 LABELS = ['good', 'mua', 'noise', 'unstable', 'few', None]
 CONFIDENCE = ['sure', 'likely', 'unsure']  # of a decision a program logs with its reason (AGENTS.md)
 
@@ -29,10 +29,12 @@ def not_undone(logged):
 
 
 def current_state(unit_ids, events):
-    """Members (original units) of every current unit, user labels, flagged units, member sets kept apart, and the
-    amplitude floor of original units: (floor, id of the unit made of the spikes below it)."""
+    """Members (original units) of every current unit, user labels, flagged units, member sets kept apart, the
+    amplitude floor of original units: (floor, id of the unit made of the spikes below it), and who approved each
+    approved unit. An approval is of the unit as it stands, its members and its label: any later merge, unmerge, label
+    or floor on the unit withdraws it."""
     members = {int(u): [int(u)] for u in unit_ids}
-    labels, flagged, kept, merged_from, floors = {}, set(), [], {}, {}
+    labels, flagged, kept, merged_from, floors, approved = {}, set(), [], {}, {}, {}
     for event in events:
         if event['kind'] == 'merge':
             if len(set(event['units'])) < 2:
@@ -42,10 +44,13 @@ def current_state(unit_ids, events):
             # The merged unit takes its members' label when they all had the same one
             agreed = {labels.get(u) for u in event['units']}
             labels[event['id']] = agreed.pop() if len(agreed) == 1 else None
+            for u in event['units']:
+                approved.pop(u, None)
         elif event['kind'] == 'unmerge':
             del members[event['unit']]
             members.update(merged_from.pop(event['unit']))
             labels.pop(event['unit'], None)
+            approved.pop(event['unit'], None)
         elif event['kind'] == 'label':
             # A label on a whole undecided group also keeps it apart, in the same decision
             if event.get('keep'):
@@ -55,6 +60,7 @@ def current_state(unit_ids, events):
                     raise ValueError(f'unknown label {label}')
                 labels[int(unit)] = label
                 members[int(unit)]
+                approved.pop(int(unit), None)
         elif event['kind'] == 'flag':
             # A flag is a toggle on each named unit
             flagged ^= {u for u in event['units'] if members[u]}
@@ -65,12 +71,24 @@ def current_state(unit_ids, events):
             floors.pop(event['unit'], None)
             if event['floor'] is not None:
                 floors[event['unit']] = (float(event['floor']), event['id'])
+            for unit, parts in members.items():
+                if event['unit'] in parts:
+                    approved.pop(unit, None)
         elif event['kind'] == 'keep':
             kept.append({m for u in event['units'] for m in members[u]})
+        elif event['kind'] == 'approve':
+            for u in event['units']:
+                members[u]
+                approved[u] = event['user']
+        elif event['kind'] == 'unapprove':
+            for u in event['units']:
+                members[u]
+                approved.pop(u, None)
         else:
             raise ValueError(f'unknown decision {event["kind"]}')
     labels = {unit: label for unit, label in labels.items() if label is not None and unit in members}
-    return members, labels, flagged & set(members), kept, floors
+    approved = {unit: who for unit, who in approved.items() if unit in members}
+    return members, labels, flagged & set(members), kept, floors, approved
 
 
 def originals(unit, merged):

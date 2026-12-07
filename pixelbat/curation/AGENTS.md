@@ -46,6 +46,12 @@ listed with the curator's rules (the spike-curation skill: `references/rules.md`
 ## Review in the app
 
 Reviewing a curation is curating it with every decision already made: what the person leaves stands, what they change
-is their own decision, and nothing else is recorded. A curation with program decisions opens on "not sure": every
-unit with a decision in force that is `likely` or `unsure`. The "Agent filter" menu also lists one confidence or one tag, and
+is their own decision. A curation with program decisions opens on "not sure": every unit not yet approved with a
+decision in force that is `likely` or `unsure`. The "Agent filter" menu also lists one confidence or one tag, and
 the decisions on the selected units appear above the evidence. A person's decision on a unit replaces the program's.
+
+A person approves each unit they have checked, whether they left it as the program decided or changed it: an
+`approve` decision (`unapprove` withdraws it) with the person's name, of the unit as it stands, its members and its
+label. Any later merge, unmerge, label or amplitude floor on the unit withdraws the approval. A program never posts an
+approval: the app refuses one that carries any of the review fields. A curation with program decisions is finished
+when every unit is approved; the export lists who approved each unit.

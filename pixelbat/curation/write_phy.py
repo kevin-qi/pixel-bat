@@ -49,7 +49,7 @@ def export(sort, log, out):
     ## Decisions
     logged = read_log(log)
     state = current_state(kilosort.index, not_undone(logged))
-    members, labels, flagged, kept, floors = state
+    members, labels, flagged, kept, floors, approved = state
     window = duplicate_window(sort)
 
     ## Proposed merges left as separate units, as the page lists them, from the prepared cache
@@ -101,8 +101,10 @@ def export(sort, log, out):
     # A unit under the spike-count limit is few spikes without a decision, unless labelled
     few = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'thresholds.json')))['mua']['num_spikes']['greater']
     info.loc[info['group'].isna() & (info['n_spikes'] < few), 'group'] = 'few'
+    # Who approved each unit as it stands, empty for a unit no person approved
+    info['approved'] = pd.Series(approved, dtype=object).reindex(info.index)
     info.index.name = 'cluster_id'
-    info = info[['Amplitude', 'ContamPct', 'KSLabel', 'ch', 'depth', 'fr', 'group', 'n_spikes', 'sh']]
+    info = info[['Amplitude', 'ContamPct', 'KSLabel', 'approved', 'ch', 'depth', 'fr', 'group', 'n_spikes', 'sh']]
     info.to_csv(os.path.join(out, 'cluster_info.tsv'), sep='\t')
     info['group'].dropna().to_csv(os.path.join(out, 'cluster_group.tsv'), sep='\t')
     for column in ['Amplitude', 'ContamPct', 'KSLabel']:
@@ -140,7 +142,7 @@ def export(sort, log, out):
     with open(os.path.join(out, 'curation_log.jsonl'), 'w') as f:
         f.writelines(json.dumps(event) + '\n' for event in logged)
     counts = ', '.join(f'{n} {label}' for label, n in info['group'].value_counts().items())
-    return (f'{len(info)} units ({len(merged)} merged, {len(floors)} with an amplitude floor): {counts or "none labelled"}, {int(info["group"].isna().sum())} without a label; '
+    return (f'{len(info)} units ({len(merged)} merged, {len(floors)} with an amplitude floor): {counts or "none labelled"}, {int(info["group"].isna().sum())} without a label, {int(info["approved"].notna().sum())} approved; '
           f'{int((~keep).sum())} duplicate spikes dropped')
 
 

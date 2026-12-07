@@ -83,7 +83,8 @@ to the user, and get their go for the rest.
 When a run ends, tell the user in plain words: units before and after, how many merged, the labels, how many items
 went to the fragment rule, the majority and the investigator, the weighted tokens, and where to look:
 - in the curation app, open the new curation itself: it opens on "not sure", every decision that is not sure (`e`
-  next, `c` confirms as it is, a label or merge replaces it); the "Agent filter" menu also lists one confidence or one tag
+  next, a label or merge replaces it, `c` approves a unit once checked; "approve all sure" approves at once every unit whose
+  decisions are all sure, and the curation is finished when every unit is approved); the "Agent filter" menu also lists one confidence or one tag
   (`possible oversplit`, `reviewers split`, the rule tags of `references/rules.md`). The reviewer's decisions are
   appended under their own name, so the agents' are still in the log;
 - the case reports of the hard cases: `OUT/pass*/cases/<item>/report.md`, with their figures.

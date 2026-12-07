@@ -78,10 +78,14 @@ machine itself only). The app keeps the three sorts opened last, reading their l
   continues on the new state. Undo removes the last decision of the sort, whoever made it.
 - A program that curates (an agent) logs every decision with a confidence (sure, likely, unsure), tags and a reason,
   by the convention in `AGENTS.md`. To review one: make a copy of its curation in the Open dialog and open it; it opens
-  on "not sure" (every decision that is likely or unsure). What you leave stands; change what is wrong with any label
-  or merge, as when curating; "compare with…" the original lists what you changed.
+  on "not sure" (every unit not yet approved with a decision that is likely or unsure). What you leave stands; change what is wrong with any label
+  or merge, as when curating; "compare with…" the original lists what you changed. Approve each unit once checked,
+  left as the agent decided or changed (`c` on the selection, again to withdraw): an approval is of the unit as it stands,
+  its merge and its label, and any later merge, unmerge, label or floor on it withdraws it. "approve all sure" (beside it) approves in one step every unit
+  whose agent decisions are all sure (asked once; `z` undoes it). Such a curation is finished when every unit is approved
+  ("Not approved" in the bar reads 0).
 - Which units the list shows: "All" or "Undecided" (no label from anyone; a fresh curation opens on it), switched in
-  the bar or with `h`; when comparing, also "Differs from …". In a curation with agent decisions, the "Agent filter"
+  the bar or with `h`; "Not approved" in a curation with agent decisions; when comparing, also "Differs from …". In a curation with agent decisions, the "Agent filter"
   lists "not sure", one confidence or one tag. A unit stays listed after you decide it, until you choose again.
 
 ### 4. Export
@@ -90,7 +94,8 @@ The "Export" button, or `pixelbat-curate export SORT CURATION`. It writes `curat
 
 - `spike_times.npy`, `spike_clusters.npy`, `spike_templates.npy`, `amplitudes.npy`
 - `cluster_group.tsv` (labelled units only, as Phy writes it), `cluster_info.tsv` (`cluster_id`, `Amplitude`,
-  `ContamPct`, `KSLabel`, `ch`, `depth`, `fr`, `group`, `n_spikes`, `sh`; an empty `group` for a unit without a label)
+  `ContamPct`, `KSLabel`, `approved`, `ch`, `depth`, `fr`, `group`, `n_spikes`, `sh`; an empty `group` for a unit without a
+  label; `approved`: the name of the person who approved the unit, empty if no one did)
 - `cluster_KSLabel.tsv`, `cluster_ContamPct.tsv`, `cluster_Amplitude.tsv`, `curation_quality.tsv` (continuous
   contamination numbers of every unit), the templates and channel files Phy opens a sort with, `params.py` pointing at
   the recording, and a copy of the decision log
@@ -179,7 +184,8 @@ Flight clusters 2 and up are the paths.
   decision, repeatedly; there is no redo. There is no split: label such a unit mua, or split it in Phy.
 - **Go to unit** (`Ctrl+F` or `/`): a unit number, original or merged, selects its unit; a unit the current view hides
   switches the list to All.
-- The sort is finished when "unlabelled" in the top bar reads 0.
+- The sort is finished when "To decide" in the top bar is empty: every group and unit decided and, in a curation with
+  agent decisions, every unit approved ("Not approved" reads 0).
 
 A merged unit loses duplicate spikes by Kilosort's own rule (a spike within `duplicate_spike_ms` of the previous kept
 spike), in the page and in the export. Its spike times stay as detected, as in Phy (Kilosort's own merge would also

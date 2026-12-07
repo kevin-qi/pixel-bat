@@ -102,7 +102,7 @@ def prepared(folder):
 
 def fill_partners(data, log):
     """Pair evidence of every current unit with its neighbours, computed ahead of the page asking."""
-    members, _, _, _, floors = current_state(data['units'].index, not_undone(read_log(log)))
+    members, _, _, _, floors, _ = current_state(data['units'].index, not_undone(read_log(log)))
     # Kilosort's compiled tests run once on two units, so that the first decision does not wait for their compilation
     pair = data['units'].index[:2].tolist()
     refractory_pairs(data, [spikes_key([unit], {}) for unit in pair])
@@ -130,6 +130,10 @@ def describe(event):
         return f'unit {event["unit"]}: amplitude floor removed' if event['floor'] is None else f'unit {event["unit"]}: spikes below amplitude {event["floor"]:.1f} set aside'
     if event['kind'] == 'unmerge':
         return f'unmerged unit {event["unit"]} (its own label, if any, is dropped; its parts keep theirs)'
+    if event['kind'] in ['approve', 'unapprove']:
+        units = event['units']
+        said = ', '.join(map(str, units)) if len(units) <= 6 else f'{len(units)} units'
+        return f'approved {said}' if event['kind'] == 'approve' else f'approval withdrawn from {said}'
     return {'merge': 'merged ', 'flag': 'flag toggled on ', 'keep': 'kept apart '}[event['kind']] + ' + '.join(map(str, event['units']))
 
 
@@ -177,7 +181,9 @@ class Handler(BaseHTTPRequestHandler):
         for record in records:
             record['auto_merge'] = record['unit'] in automatic
             record['notes'] = notes.get(record['unit'], [])
-        return {'units': records, 'groups': groups, 'n_events': len(not_undone(logged)), 'version': len(logged)}
+        # A curation with program decisions is finished when every unit is approved by a person
+        agent = any('confidence' in event for event in not_undone(logged))
+        return {'units': records, 'groups': groups, 'n_events': len(not_undone(logged)), 'version': len(logged), 'agent': agent}
 
     def get(self):
         url = urlparse(self.path)
@@ -276,13 +282,13 @@ class Handler(BaseHTTPRequestHandler):
                 sides[side] = {'n_spikes': int(len(samples)), **refractory_measures(data, samples)}
             self.send_json(sides)
         elif parts[0] == 'ratemaps':
-            members, _, _, _, floors = current_state(data['units'].index, not_undone(read_log(log)))
+            members, _, _, _, floors, _ = current_state(data['units'].index, not_undone(read_log(log)))
             bins = data['flights']['bins']
             self.send_json({'shape': [len(bins[1]) - 1, len(bins[0]) - 1], 'extent': [float(bins[0][0]), float(bins[0][-1]), float(bins[1][0]), float(bins[1][-1])],
                             'maps': {u: rate_maps(data, spikes_key(members[int(u)], floors)) for u in query['units'][0].split(',')}})
         elif parts[0] == 'partners':
             # The 5 best partners of one unit among the units with peak channels within 100 um: qualifying first, by footprint
-            members, _, _, _, floors = current_state(data['units'].index, not_undone(read_log(log)))
+            members, _, _, _, floors, _ = current_state(data['units'].index, not_undone(read_log(log)))
             self.send_json(partners(data, members, floors, int(query['unit'][0]))[:5])
         elif parts[0] == 'footprints':
             # Peak-to-peak amplitude of each unit on the channels within 100 um of the largest one's peak channel, and
@@ -295,7 +301,7 @@ class Handler(BaseHTTPRequestHandler):
                             'ptp': {u: missing_none(np.where(recorded(data, members[u])[near], f[near], np.nan)) for u, f in zip(chosen, footprints)},
                             'largest': {u: float(f.max()) for u, f in zip(chosen, footprints)}})
         elif parts[0] == 'merged':
-            members, _, _, _, floors = current_state(data['units'].index, not_undone(read_log(log)))
+            members, _, _, _, floors, _ = current_state(data['units'].index, not_undone(read_log(log)))
             chosen = [members[int(u)] for u in query['units'][0].split(',')]
             originals = sorted(m for parts in chosen for m in parts)
             self.send_json({**{k: merged_unit(data, spikes_key(originals, floors))[k] for k in ['n_spikes', 'duplicates', 'short_isi', 'rp_label', 'rp_contamination',
@@ -367,7 +373,14 @@ class Handler(BaseHTTPRequestHandler):
                 # A program's decision carries all of its review fields, its confidence one of the levels
                 if 'confidence' in event:
                     assert event['confidence'] in CONFIDENCE and isinstance(event['tags'], list) and event['by'] and event['why']
+                # An approval is a person's: it carries none of a program's review fields
+                if event['kind'] in ['approve', 'unapprove']:
+                    assert event['units'] and not {'confidence', 'by', 'tags', 'why'} & set(event), 'an approval is made by a person, without review fields'
                 table = self.table(data, logged + [event])
+                # An approval is of a unit's grouping and its label, so the unit has one
+                if event['kind'] == 'approve':
+                    unlabelled = [u['unit'] for u in table['units'] if u['unit'] in event['units'] and not u['label']]
+                    assert not unlabelled, f'units without a label cannot be approved: {unlabelled}'
             except (KeyError, ValueError, AssertionError, IndexError) as error:
                 return self.send_json({'error': f'decision refused: {error!r}', 'table': self.table(data, logged)}, 409)
             with open(log, 'a') as f:

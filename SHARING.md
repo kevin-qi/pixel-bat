@@ -66,7 +66,9 @@ logged in on the machine (`claude`), and costs about 10M weighted tokens and an 
 Run from the repository folder (or ask Claude Code there to curate a sort: the skill is in `.claude/skills/`). To
 review, copy the agents' curation in the app's Open dialog and open the copy: it opens on "not sure", every decision
 that is likely or unsure. What you leave stands; change what is wrong with a label or merge, as when curating;
-"compare with…" the agents' curation lists what you changed. Details: `.claude/skills/spike-curation/SKILL.md`; the
+"compare with…" the agents' curation lists what you changed. Approve each unit once checked (`c`; "approve all sure"
+approves every unit whose agent decisions are all sure): the curation is finished when every unit is approved, and
+the export's `cluster_info.tsv` names who approved each unit. Details: `.claude/skills/spike-curation/SKILL.md`; the
 logging convention any curating program follows: `pixelbat/curation/AGENTS.md`.
 
 ## Not yet generic

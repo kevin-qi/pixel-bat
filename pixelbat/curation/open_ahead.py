@@ -16,7 +16,7 @@ data = load(sort)
 logged = read_log(os.path.join(sort, 'curation', 'logs', f'{sys.argv[2]}.jsonl')) if len(sys.argv) > 2 else []
 state = current_state(data['units'].index, not_undone(logged))
 unit_table(data, state, unmerged_units(not_undone(logged)))
-members, _, _, _, floors = state
+members, _, _, _, floors, _ = state
 for unit in members:
     neighbour_evidence(data, members, floors, unit)
 save_caches(data)
